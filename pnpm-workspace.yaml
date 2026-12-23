@@ -10,6 +10,9 @@ allowBuilds:
 overrides:
   # drizzle-kit pulls a legacy @esbuild-kit loader with a vulnerable esbuild (dev-only, GHSA-67mh-4wv8-2f99)
   "esbuild@<0.24.3": "0.25.12"
+  # T-145: patched versions for audit findings (vite dev-server RCE, cross-spawn ReDoS); both are transitive
+  "vite@>=8.3.0 <8.3.7": "8.3.8"
+  "cross-spawn@<7.1.1": "7.1.2"
 blockExoticSubdeps: true
 trustPolicy: no-downgrade
 # TEMPORARY (2026-11-18): ignore picomatch high advisory GHSA-fc5q-39xc-vjpf. Patched 4.0.8 is not yet
