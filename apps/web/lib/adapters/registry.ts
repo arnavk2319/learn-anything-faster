@@ -25,7 +25,7 @@ const registries = {
           bucket: env.S3_BUCKET ?? "laf-local",
           // Local MinIO defaults only (docs/dev/local-stack.md); real values come from the environment.
           accessKey: env.S3_ACCESS_KEY ?? "minioadmin",
-          secretKey: env.S3_SECRET_KEY ?? "minioadmin",
+          secretKey: env.S3_SECRET_KEY ?? "minioadmin", // gitleaks:allow public MinIO dev default, not a secret
         }),
     },
   },

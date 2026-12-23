@@ -14,7 +14,7 @@ describe("adapter registry", () => {
     ["IDENTITY_BROKER_ADAPTER"],
   ])("%s=nonexistent fails naming the valid values", (name) => {
     expect(() => assertAdapterConfig({ [name]: "nonexistent" })).toThrow(
-      new RegExp(`${name}="nonexistent" is not valid. Valid values: local`),
+      `${name}="nonexistent" is not valid. Valid values: local`,
     );
     expect(() => createAdapters({ [name]: "nonexistent" })).toThrow(/Valid values/);
   });
