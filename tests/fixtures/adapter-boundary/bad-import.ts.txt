@@ -1,0 +1,9 @@
+// Deliberately bad fixture (stored as .txt so tsc and eslint ignore it). The boundary test scans this text
+// as if it lived in app code and must report every import below.
+import { LocalMailer } from "@/lib/adapters/local/mailer";
+import { createAdapters } from "../../apps/web/lib/adapters/registry";
+import nodemailer from "nodemailer";
+import { S3Client } from "@aws-sdk/client-s3";
+import * as oidc from "openid-client";
+const lazy = await import("@/lib/adapters/local/job-queue");
+const old = require("minio");
