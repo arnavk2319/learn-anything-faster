@@ -13,6 +13,9 @@ export interface RuntimeHandle {
   end(): Promise<void>;
 }
 
+// An idle client dying (server restart, failover) must not surface as an unhandled event; the next query reconnects.
+function onIdleError(): void {}
+
 let handle: Promise<RuntimeHandle> | undefined;
 
 async function create(): Promise<RuntimeHandle> {
@@ -25,6 +28,7 @@ async function create(): Promise<RuntimeHandle> {
     ]);
     neon.neonConfig.webSocketConstructor = ws;
     const pool = new neon.Pool({ connectionString: config.url, max: config.poolMax });
+    pool.on("error", onIdleError);
     return {
       config,
       // The neon and node-postgres drizzle types differ only in the driver generic; the query API is identical.
@@ -38,6 +42,7 @@ async function create(): Promise<RuntimeHandle> {
     import("pg"),
   ]);
   const pool = new pg.Pool({ connectionString: config.url, max: config.poolMax });
+  pool.on("error", onIdleError);
   return {
     config,
     db: drizzle(pool, { schema }),

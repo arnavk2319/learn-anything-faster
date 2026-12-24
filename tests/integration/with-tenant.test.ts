@@ -53,8 +53,10 @@ async function applyMigrations(pool: pg.Pool): Promise<void> {
 beforeAll(async () => {
   if (!AVAILABLE) return;
   admin = new pg.Pool({ connectionString: OWNER_URL, max: 2 });
+  admin.on("error", () => undefined);
   await admin.query(`CREATE DATABASE ${DB}`);
   owner = new pg.Pool({ connectionString: urlFor(DB), max: 4 });
+  owner.on("error", () => undefined);
   await applyMigrations(owner);
   // Design section 7 grants, with a throwaway local password.
   await admin.query(
@@ -103,12 +105,15 @@ afterAll(async () => {
   const { closeRuntimePool } = await import("../../apps/web/lib/db/pool");
   await closeRuntimePool();
   await owner.end();
-  await admin.query(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`);
+  await admin.query(`DROP DATABASE IF EXISTS ${DB} `);
   await admin.end();
 });
 
-const runtimeClient = () =>
-  new pg.Pool({ connectionString: urlFor(DB, "laf_runtime", ROLE_PW), max: 1 });
+const runtimeClient = () => {
+  const p = new pg.Pool({ connectionString: urlFor(DB, "laf_runtime", ROLE_PW), max: 1 });
+  p.on("error", () => undefined);
+  return p;
+};
 
 describe.skipIf(!AVAILABLE)("withTenant (non-bypass runtime role)", () => {
   it("isolates reads and rejects a foreign-tenant insert", async () => {
