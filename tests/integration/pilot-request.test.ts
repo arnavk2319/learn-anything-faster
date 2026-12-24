@@ -6,7 +6,7 @@ import { clientIp } from "../../apps/web/lib/forms/client-ip";
 import { RATE_LIMIT, RATE_WINDOW_MS } from "../../apps/web/lib/forms/guard";
 import { handlePilotRequest, type PilotDeps } from "../../apps/web/lib/forms/pilot";
 import { createDbLimiter } from "../../apps/web/lib/forms/rate-limit-db";
-import { formDbFromPg } from "../../apps/web/lib/forms/service";
+import { formDbFromPg } from "../../apps/web/lib/db/testing";
 import { closePool, dropSchema, isDbAvailable, resetSchema } from "./harness";
 
 const URL =
