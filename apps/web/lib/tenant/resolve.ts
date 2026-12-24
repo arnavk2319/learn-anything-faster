@@ -1,0 +1,63 @@
+// Path-based tenant resolution: /t/<slug> -> tenant via tenant_slugs, cross-checked with the session.
+// tenant_id is never read from body, query or a client header (T-130 design s3).
+import { lookupTenantIdBySlug, parseTenantId, type TenantId } from "../db";
+import { RESERVED_SLUGS } from "./reserved-slugs";
+import { stubSessionProvider, type SessionPort, type SessionProvider } from "./session-port";
+
+export type TenantResolution =
+  { ok: true; tenantId: TenantId; slug: string } | { ok: false; status: 404 | 403 };
+
+const SLUG = /^[a-z0-9][a-z0-9-]{1,38}$/;
+
+/** First segment after /t/, lowercased. Only `/t/<slug>` or `/t/<slug>/...`; anything else is null. */
+export function parseSlugFromPath(pathname: string): string | null {
+  const m = /^\/t\/([^/]+)(?:\/.*)?$/.exec(pathname);
+  if (!m) return null;
+  let seg: string;
+  try {
+    seg = decodeURIComponent(m[1] ?? "").toLowerCase();
+  } catch {
+    return null;
+  }
+  return SLUG.test(seg) ? seg : null;
+}
+
+export type SlugLookup = (slug: string) => Promise<string | null>;
+
+export async function resolveTenant(
+  slug: string,
+  lookup: SlugLookup = lookupTenantIdBySlug,
+): Promise<TenantResolution> {
+  if (RESERVED_SLUGS.has(slug) || !SLUG.test(slug)) return { ok: false, status: 404 };
+  const id = await lookup(slug);
+  if (!id) return { ok: false, status: 404 };
+  return { ok: true, tenantId: parseTenantId(id), slug };
+}
+
+/** Unknown tenant stays 404 (evaluated first). No session, or a tenant outside the memberships, is a bare 403. */
+export function authorizeTenant(
+  res: TenantResolution,
+  session: SessionPort | null,
+): TenantResolution {
+  if (!res.ok) return res;
+  if (!session || !session.tenantIds.includes(res.tenantId)) return { ok: false, status: 403 };
+  return res;
+}
+
+const notFound = () =>
+  new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
+/** Empty body and no content-type: nothing to learn from a 403. */
+const forbidden = () => new Response(null, { status: 403 });
+
+/** Route-handler helper: the tenant for this request, or the Response to return. */
+export async function requireTenant(
+  req: Request,
+  sessions: SessionProvider = stubSessionProvider(),
+  lookup: SlugLookup = lookupTenantIdBySlug,
+): Promise<{ tenantId: TenantId } | Response> {
+  const slug = parseSlugFromPath(new URL(req.url).pathname);
+  if (!slug) return notFound();
+  const res = authorizeTenant(await resolveTenant(slug, lookup), await sessions.get(req));
+  if (res.ok) return { tenantId: res.tenantId };
+  return res.status === 404 ? notFound() : forbidden();
+}
