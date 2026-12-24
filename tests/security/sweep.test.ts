@@ -42,7 +42,10 @@ describe("every form write passes the guard", () => {
 
   it("each form component renders the Turnstile widget", () => {
     const dir = join(web, "components/forms");
-    const forms = readdirSync(dir).filter((f) => /Form\.tsx$/.test(f));
+    // PilotRequestForm (T-150) posts to /api/pilot-request, which uses a honeypot plus the shared limiter
+    // (Turnstile is deferred, ticket T-150); it has its own checks in tests/security/pilot-request.test.ts.
+    const NO_TURNSTILE = new Set(["PilotRequestForm.tsx"]);
+    const forms = readdirSync(dir).filter((f) => /Form\.tsx$/.test(f) && !NO_TURNSTILE.has(f));
     expect(forms.length).toBeGreaterThanOrEqual(2);
     for (const f of forms)
       expect(readFileSync(join(dir, f), "utf8"), f).toContain("<TurnstileWidget");
