@@ -30,7 +30,10 @@
     "learn:validate": "tsx scripts/learn-validate.ts",
     "content:seed": "tsx scripts/content-seed.ts",
     "budget": "tsx scripts/budget-report.ts",
-    "verify": "tsx scripts/verify.ts"
+    "verify": "tsx scripts/verify.ts",
+    "stack:up": "docker compose up -d --wait && sh infra/stack/seed.sh",
+    "stack:down": "docker compose down",
+    "stack:reset": "docker compose down -v && pnpm stack:up && sh infra/stack/migrate.sh"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

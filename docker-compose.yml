@@ -1,0 +1,111 @@
+# Local developer stack (T-127, ADR-0036). LOCAL ONLY: every credential below is a non-secret
+# placeholder default, overridable through the environment (see docs/dev/local-stack.md).
+# Start with `pnpm stack:up`. Image pins: human confirms in the PR (agents cannot check registries' latest).
+name: laf-local
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${LAF_PG_USER:-postgres}
+      POSTGRES_PASSWORD: ${LAF_PG_PASSWORD:-postgres}
+      POSTGRES_DB: ${LAF_PG_DB:-laf_local}
+    ports:
+      - "${LAF_PG_PORT:-54329}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LAF_PG_USER:-postgres} -d ${LAF_PG_DB:-laf_local}"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  # One-shot: creates the bucket as a directory on the MinIO data volume, then exits.
+  minio-init:
+    image: node:24-alpine
+    user: root
+    command: ["sh", "-c", "mkdir -p /data/${LAF_S3_BUCKET:-laf-local} && chmod -R 777 /data"]
+    volumes:
+      - miniodata:/data
+
+  # MinIO has no official Docker Hub or Quay image reachable by tag any more; this is the Chainguard
+  # build pinned by digest (the human should confirm or replace it, see docs/dev/local-stack.md).
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:c20251e189233dc49ed79646784d8ffa01ce5571f9a77754d2a53af0447ab904
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${LAF_S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${LAF_S3_SECRET_KEY:-minioadmin}
+    ports:
+      - "${LAF_S3_PORT:-9000}:9000"
+      - "${LAF_S3_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - miniodata:/data
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      # The image has bash but no curl: speak HTTP over /dev/tcp.
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /minio/health/live HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3; read -r line <&3; [[ "$$line" == *" 200 "* ]]'
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27.8
+    ports:
+      - "${LAF_SMTP_PORT:-1025}:1025"
+      - "${LAF_MAILPIT_UI_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  oidc:
+    image: node:24-alpine
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      OIDC_PORT: "9100"
+      OIDC_ISSUER: ${LAF_OIDC_ISSUER:-http://localhost:9100}
+    ports:
+      - "${LAF_OIDC_PORT:-9100}:9100"
+    volumes:
+      - ./infra/oidc:/app:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9100/.well-known/openid-configuration').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Placeholder: the real job runner arrives with T-141.
+  worker:
+    image: node:24-alpine
+    command: ["sh", "/worker.sh"]
+    volumes:
+      - ./infra/stack/worker.sh:/worker.sh:ro
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/alive"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  # Optional SAML test IdP: `docker compose --profile saml up -d keycloak`. Not started by default.
+  keycloak:
+    profiles: ["saml"]
+    image: quay.io/keycloak/keycloak:26.4.0
+    command: ["start-dev"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${LAF_KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${LAF_KEYCLOAK_ADMIN_PASSWORD:-admin}
+    ports:
+      - "${LAF_KEYCLOAK_PORT:-8081}:8080"
+
+volumes:
+  pgdata:
+  miniodata:
