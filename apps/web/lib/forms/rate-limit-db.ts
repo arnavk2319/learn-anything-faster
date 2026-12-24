@@ -24,7 +24,7 @@ export function createDbLimiter(
   db: LimiterDb,
   limit: number,
   windowMs: number,
-  opts: { random?: () => number; onError?: (e: unknown) => void } = {},
+  opts: { random?: () => number; onError?: (e: unknown) => void; failClosed?: boolean } = {},
 ): RateLimiter {
   const random = opts.random ?? Math.random;
   const interval = `${Math.max(1, Math.round(windowMs / 1000))} seconds`;
@@ -54,7 +54,8 @@ export function createDbLimiter(
       } catch {
         // reporting must never break a submit
       }
-      return true;
+      // Forms fail open; the auth routes pass failClosed so a DB fault cannot become a mail bomb (T-133).
+      return !opts.failClosed;
     }
   };
 }

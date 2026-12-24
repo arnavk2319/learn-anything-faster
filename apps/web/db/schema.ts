@@ -4,6 +4,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   pgEnum,
@@ -265,6 +266,72 @@ export const tenantSlugs = pgTable(
   (t) => [unique("tenant_slugs_tenant_id_key").on(t.tenantId)],
 );
 
+/**
+ * Identity class, no RLS (T-133): read from the cookie before any tenant is known. Safety comes from the composite
+ * FK to memberships (a row can never name another tenant's membership) and the tenant check in lib/identity.
+ * Only the sha256 of the cookie token is stored.
+ */
+export const sessions = pgTable(
+  "sessions",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    tenantId: uuid("tenant_id").notNull(),
+    membershipId: uuid("membership_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    authMethod: text("auth_method").notNull().default("email_link"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    idleExpiresAt: timestamp("idle_expires_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    foreignKey({
+      name: "sessions_membership_fk",
+      columns: [t.tenantId, t.membershipId],
+      foreignColumns: [memberships.tenantId, memberships.id],
+    }).onDelete("cascade"),
+    index("sessions_membership_idx").on(t.membershipId),
+    index("sessions_user_idx").on(t.userId),
+    index("sessions_expires_idx").on(t.expiresAt),
+    index("sessions_idle_expires_idx").on(t.idleExpiresAt),
+    check("sessions_token_hash_hex", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check("sessions_auth_method", sql`${t.authMethod} in ('email_link')`),
+    check(
+      "sessions_expiry_order",
+      sql`${t.expiresAt} > ${t.createdAt} and ${t.idleExpiresAt} <= ${t.expiresAt}`,
+    ),
+  ],
+);
+
+/** Identity class, no RLS (T-133): single-use emailed sign-in links. Only the sha256 of the token is stored. */
+export const loginTokens = pgTable(
+  "login_tokens",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    tenantId: uuid("tenant_id").notNull(),
+    membershipId: uuid("membership_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+  },
+  (t) => [
+    foreignKey({
+      name: "login_tokens_membership_fk",
+      columns: [t.tenantId, t.membershipId],
+      foreignColumns: [memberships.tenantId, memberships.id],
+    }).onDelete("cascade"),
+    index("login_tokens_membership_idx").on(t.membershipId),
+    index("login_tokens_expires_idx").on(t.expiresAt),
+    check("login_tokens_token_hash_hex", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check("login_tokens_expiry_after_create", sql`${t.expiresAt} > ${t.createdAt}`),
+  ],
+);
+
 export type Role = typeof roles.$inferSelect;
 export type NewRole = typeof roles.$inferInsert;
 export type Topic = typeof topics.$inferSelect;
@@ -290,3 +357,7 @@ export type Membership = typeof memberships.$inferSelect;
 export type NewMembership = typeof memberships.$inferInsert;
 export type TenantSlug = typeof tenantSlugs.$inferSelect;
 export type NewTenantSlug = typeof tenantSlugs.$inferInsert;
+export type SessionRow = typeof sessions.$inferSelect;
+export type NewSessionRow = typeof sessions.$inferInsert;
+export type LoginTokenRow = typeof loginTokens.$inferSelect;
+export type NewLoginTokenRow = typeof loginTokens.$inferInsert;

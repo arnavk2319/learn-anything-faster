@@ -65,6 +65,15 @@ describe("authorizeTenant / requireTenant", () => {
       expect(await n.text()).toBe("Not found");
     }
   });
+  it("no session is a bare 401 (never signed in, expired or deactivated)", async () => {
+    const r = (await requireTenant(
+      new Request("http://x/t/acme"),
+      stubSessionProvider(null),
+      lookup,
+    )) as Response;
+    expect(r.status).toBe(401);
+    expect(await r.text()).toBe("");
+  });
   it("ignores tenant_id in query or headers", async () => {
     const req = new Request(`http://x/t/acme?tenant_id=${OTHER}`, {
       headers: { "x-tenant-id": OTHER },

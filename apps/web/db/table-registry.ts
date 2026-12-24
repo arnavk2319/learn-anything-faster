@@ -88,4 +88,16 @@ export const TABLE_REGISTRY: Record<string, TableEntry> = {
       "slug to tenant lookup before a tenant is known; identity module only (T-129; grants not tightened, T-133)",
     runtime: RW,
   },
+  sessions: {
+    class: "identity",
+    reason:
+      "read from the cookie before a tenant is known; carries tenant_id with a composite FK to memberships (T-133)",
+    runtime: RW,
+  },
+  login_tokens: {
+    class: "identity",
+    reason:
+      "single-use sign-in links, redeemed before a tenant context exists; composite FK to memberships (T-133)",
+    runtime: RW,
+  },
 };
