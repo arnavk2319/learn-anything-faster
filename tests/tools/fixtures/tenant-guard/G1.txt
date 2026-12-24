@@ -1,0 +1,1 @@
+await db.execute("SET app.tenant_id = 1");
