@@ -9,6 +9,7 @@ const steps: [string, string[]][] = [
   ["tools", ["test:tools"]],
   ["security", ["test:security"]],
   ["data", ["test:data"]],
+  ["isolation", ["test:isolation"]],
   ["content:validate", ["content:validate"]],
   ["learn:validate", ["learn:validate"]],
 ];
