@@ -6,6 +6,13 @@ import { TABLE_REGISTRY, type TableEntry } from "../../apps/web/db/table-registr
 import { closeAll, findRegistryProblems, fmt, isoAvailable, makePool, ownerUrl } from "./helpers";
 
 const AVAILABLE = isoAvailable();
+
+function registryProblems(reg: Record<string, TableEntry>): string[] {
+  return Object.entries(reg).flatMap(([name, e]) => [
+    ...(typeof e.reason !== "string" || e.reason.trim() === "" ? [`${name}: reason is blank`] : []),
+    ...(!Array.isArray(e.runtime) ? [`${name}: runtime grant list is missing`] : []),
+  ]);
+}
 let owner: pg.Pool;
 
 beforeAll(() => {
@@ -24,16 +31,33 @@ describe.skipIf(!AVAILABLE)("table registry vs pg_class", () => {
       if (e.class === "tenant") expect(["tenant_id", "id"], name).toContain(e.tenantKey);
     }
   });
+
+  it("every entry has a non-blank reason and a runtime grant list", () => {
+    expect(registryProblems(TABLE_REGISTRY)).toEqual([]);
+  });
+
+  it("a missing reason or runtime list is reported by name", () => {
+    const bad = {
+      blank: { class: "global", reason: "  ", runtime: ["select"] },
+      nolist: { class: "global", reason: "why", runtime: undefined },
+      fine: { class: "global", reason: "why", runtime: ["select"] },
+    } as unknown as Record<string, TableEntry>;
+    expect(registryProblems(bad)).toEqual([
+      "blank: reason is blank",
+      "nolist: runtime grant list is missing",
+    ]);
+  });
 });
 
 describe.skipIf(!AVAILABLE)("the registry check catches regressions (negative proofs)", () => {
   const schema = `iso_neg_${randomBytes(4).toString("hex")}`;
+  const base = { reason: "fixture", runtime: ["select"] } as const;
   const registry: Record<string, TableEntry> = {
-    ok_tenant: { class: "tenant", tenantKey: "tenant_id" },
-    no_force: { class: "tenant", tenantKey: "tenant_id" },
-    no_check: { class: "tenant", tenantKey: "tenant_id" },
-    nullable_key: { class: "tenant", tenantKey: "tenant_id" },
-    ghost: { class: "global" },
+    ok_tenant: { ...base, class: "tenant", tenantKey: "tenant_id" },
+    no_force: { ...base, class: "tenant", tenantKey: "tenant_id" },
+    no_check: { ...base, class: "tenant", tenantKey: "tenant_id" },
+    nullable_key: { ...base, class: "tenant", tenantKey: "tenant_id" },
+    ghost: { ...base, class: "global" },
   };
   const policy = (t: string, withCheck = true) =>
     `create policy p on ${schema}.${t} using (tenant_id = current_setting('app.tenant_id')::uuid)` +

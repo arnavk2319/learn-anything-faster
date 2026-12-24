@@ -1,12 +1,8 @@
 "use server";
 // Server actions behind the capture forms (spec F7). Contract: FormData in, FormResult out, no email ever returned.
 import { headers } from "next/headers";
-import { getDb } from "../../db";
-import {
-  submitResourceSuggestion,
-  submitTransitionRequest,
-  type FormDb,
-} from "../../lib/forms/service";
+import { sharedDb } from "../../lib/db";
+import { submitResourceSuggestion, submitTransitionRequest } from "../../lib/forms/service";
 import type { FormResult } from "../../lib/forms/schemas";
 import { reportLimiterError } from "../../lib/forms/rate-limit-report";
 import { createDbLimiter } from "../../lib/forms/rate-limit-db";
@@ -28,7 +24,7 @@ export async function requestTransitionAction(
   _prev: FormResult | null,
   d: FormData,
 ): Promise<FormResult> {
-  const db = (await getDb()) as unknown as FormDb; // drivers differ only in type; insert API is identical
+  const db = await sharedDb();
   return submitTransitionRequest(
     db,
     {
@@ -46,7 +42,7 @@ export async function suggestResourceAction(
   _prev: FormResult | null,
   d: FormData,
 ): Promise<FormResult> {
-  const db = (await getDb()) as unknown as FormDb; // see above
+  const db = await sharedDb();
   return submitResourceSuggestion(
     db,
     { topicId: str(d, "topicId"), url: str(d, "url"), note: str(d, "note") },

@@ -6,3 +6,4 @@ test-results
 playwright-report
 logs
 worktrees
+tests/fixtures/roadmap-fullstack-to-ml.json

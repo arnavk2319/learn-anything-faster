@@ -6,9 +6,9 @@ import { createRateLimiter } from "../../apps/web/lib/forms/guard";
 import {
   submitResourceSuggestion,
   submitTransitionRequest,
-  formDbFromPg,
   type FormDb,
 } from "../../apps/web/lib/forms/service";
+import { formDbFromPg } from "../../apps/web/lib/db/testing";
 import { closePool, dropSchema, isDbAvailable, resetSchema } from "./harness";
 
 // Built at runtime so no email-shaped literal sits in the repo (secrets scan).

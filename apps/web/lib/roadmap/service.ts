@@ -1,16 +1,12 @@
 // Roadmap resolution (spec "Roadmap request flow" steps 2-4). Takes the db as a parameter so
 // integration tests can pin a schema. Selects explicit columns: never an email, never a non-approved resource.
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Pool, PoolClient } from "pg";
 import { computeDelta } from "@laf/graph";
 import { resources, roles, roleTopics, topicEdges, topics } from "../../db/schema";
+import type { SharedDb } from "../db";
 import type { RoadmapResponse } from "./schema";
 
-/** Wraps a pg pool or client (tests pin a schema through a client). */
-export const roadmapDbFromPg = (c: Pool | PoolClient) => drizzle(c);
-
-export type RoadmapDb = Pick<NodePgDatabase, "select">;
+export type RoadmapDb = Pick<SharedDb, "select">;
 
 /** The single curated-pair rule: distinct roles, both live, and the target requires at least one topic. */
 export function isCuratedPair(

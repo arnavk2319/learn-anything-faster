@@ -4,7 +4,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { clientIp } from "../../apps/web/lib/forms/client-ip";
 import { createDbLimiter } from "../../apps/web/lib/forms/rate-limit-db";
-import { formDbFromPg } from "../../apps/web/lib/forms/service";
+import { formDbFromPg } from "../../apps/web/lib/db/testing";
 import { handleFeedback, type FeedbackDeps } from "../../apps/web/lib/learn/feedback/handler";
 import { hashClientId } from "../../apps/web/lib/learn/feedback/schemas";
 import { closePool, dropSchema, isDbAvailable, resetSchema } from "./harness";

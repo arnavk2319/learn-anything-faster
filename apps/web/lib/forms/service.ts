@@ -1,16 +1,12 @@
 // DB writes for the capture forms. Takes the db as a parameter so integration tests can pin a schema.
 // Never logs input and never selects an email back out.
-import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Pool, PoolClient } from "pg";
+import type { SharedDb } from "../db";
 import { resourceSuggestions, transitionRequests } from "../../db/schema";
 import { guard, type GuardContext, type RateLimiter } from "./guard";
 import { resourceSuggestionSchema, transitionRequestSchema, type FormResult } from "./schemas";
 
 // Structural: both the node-postgres and neon drivers satisfy this for inserts.
-/** Wraps a pg pool or client (tests pin a schema through a client). */
-export const formDbFromPg = (c: Pool | PoolClient): FormDb => drizzle(c);
-
-export type FormDb = Pick<NodePgDatabase, "insert" | "execute">;
+export type FormDb = Pick<SharedDb, "insert" | "execute">;
 
 function fieldErrors(issues: { path: PropertyKey[]; message: string }[]): Record<string, string> {
   const out: Record<string, string> = {};

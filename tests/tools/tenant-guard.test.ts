@@ -88,6 +88,10 @@ describe("tenant guard on the real tree", () => {
     expect(stale).toEqual([]);
   });
 
+  it("the allowlist stays empty (T-132 retired every owner-connection exception)", () => {
+    expect(allow).toEqual([]);
+  });
+
   it("every allowlist entry has a reason", () => {
     for (const a of allow) expect(a.reason.length).toBeGreaterThan(5);
   });

@@ -76,8 +76,8 @@ describe("table registry", () => {
     expect(Object.keys(TABLE_REGISTRY).sort()).toEqual(names);
   });
   it("classifies the new tables", () => {
-    expect(TABLE_REGISTRY.organisations).toEqual({ class: "tenant", tenantKey: "id" });
-    expect(TABLE_REGISTRY.memberships).toEqual({ class: "tenant", tenantKey: "tenant_id" });
+    expect(TABLE_REGISTRY.organisations).toMatchObject({ class: "tenant", tenantKey: "id" });
+    expect(TABLE_REGISTRY.memberships).toMatchObject({ class: "tenant", tenantKey: "tenant_id" });
     expect(TABLE_REGISTRY.users?.class).toBe("identity");
     expect(TABLE_REGISTRY.tenant_slugs?.class).toBe("identity");
     expect(TABLE_REGISTRY.roles?.class).toBe("global");

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { filterCatalog, getCatalog, parseCatalogFilter } from "../../apps/web/lib/roadmap/catalog";
-import { roadmapDbFromPg } from "../../apps/web/lib/roadmap/service";
+import { roadmapDbFromPg } from "../../apps/web/lib/db/testing";
 import { closePool, dropSchema, isDbAvailable, resetSchema } from "./harness";
 
 const DIR = join(process.cwd(), "apps/web/db/migrations");
