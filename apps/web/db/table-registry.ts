@@ -23,4 +23,7 @@ export const TABLE_REGISTRY: Record<string, TableEntry> = {
   memberships: { class: "tenant", tenantKey: "tenant_id" },
   users: { class: "identity" },
   tenant_slugs: { class: "identity" },
+  // T-133: identity class despite carrying tenant_id (read before a tenant is known; composite FK keeps them honest)
+  sessions: { class: "identity" },
+  login_tokens: { class: "identity" },
 };

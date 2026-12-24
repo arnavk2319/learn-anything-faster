@@ -2,7 +2,7 @@
 // tenant_id is never read from body, query or a client header (T-130 design s3).
 import { lookupTenantIdBySlug, parseTenantId, type TenantId } from "../db";
 import { RESERVED_SLUGS } from "./reserved-slugs";
-import { stubSessionProvider, type SessionPort, type SessionProvider } from "./session-port";
+import type { SessionPort, SessionProvider } from "./session-port";
 
 export type TenantResolution =
   { ok: true; tenantId: TenantId; slug: string } | { ok: false; status: 404 | 403 };
@@ -46,18 +46,27 @@ export function authorizeTenant(
 
 const notFound = () =>
   new Response("Not found", { status: 404, headers: { "content-type": "text/plain" } });
+const unauthenticated = () => new Response(null, { status: 401 });
 /** Empty body and no content-type: nothing to learn from a 403. */
 const forbidden = () => new Response(null, { status: 403 });
 
 /** Route-handler helper: the tenant for this request, or the Response to return. */
 export async function requireTenant(
   req: Request,
-  sessions: SessionProvider = stubSessionProvider(),
+  sessions?: SessionProvider,
   lookup: SlugLookup = lookupTenantIdBySlug,
 ): Promise<{ tenantId: TenantId } | Response> {
   const slug = parseSlugFromPath(new URL(req.url).pathname);
   if (!slug) return notFound();
-  const res = authorizeTenant(await resolveTenant(slug, lookup), await sessions.get(req));
+  const resolved = await resolveTenant(slug, lookup);
+  if (!resolved.ok) return notFound();
+  // Real provider by default (T-133). Dynamic import keeps the module graph acyclic (provider imports this file).
+  const provider =
+    sessions ?? (await import("../identity/session-provider")).createSessionProvider();
+  const session = await provider.get(req);
+  // No session (never signed in, expired, or membership deactivated) is 401; a session for another tenant is 403.
+  if (!session) return unauthenticated();
+  const res = authorizeTenant(resolved, session);
   if (res.ok) return { tenantId: res.tenantId };
   return res.status === 404 ? notFound() : forbidden();
 }

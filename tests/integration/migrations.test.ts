@@ -29,6 +29,7 @@ async function applyDown(client: pg.PoolClient): Promise<void> {
 
 const TABLES = [
   "learn_feedback",
+  "login_tokens",
   "memberships",
   "organisations",
   "rate_limits",
@@ -36,6 +37,7 @@ const TABLES = [
   "resources",
   "role_topics",
   "roles",
+  "sessions",
   "tenant_slugs",
   "topic_edges",
   "topics",

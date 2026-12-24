@@ -15,3 +15,10 @@ export interface SessionProvider {
 export function stubSessionProvider(session: SessionPort | null = null): SessionProvider {
   return { get: async () => session };
 }
+
+/** What the real provider (T-133) returns. `SessionPort` is unchanged so T-130 code keeps compiling. */
+export type AuthedSession = SessionPort & {
+  sessionTenantId: TenantId;
+  membershipId: string;
+  role: "learner" | "tenant_admin";
+};
