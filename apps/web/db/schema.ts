@@ -187,6 +187,84 @@ export const learnFeedback = pgTable(
   ],
 );
 
+// ---- B2B tenant model (T-129, ADR-0021/0022/0023 lean v1). Slug CHECKs, the immutable-slug trigger, RLS and
+// guarded grants are hand-written SQL appended to the generated migration (Drizzle does not emit them).
+export const orgStatus = pgEnum("org_status", ["active", "suspended"]);
+export const membershipRole = pgEnum("membership_role", ["learner", "tenant_admin"]);
+export const membershipStatus = pgEnum("membership_status", ["invited", "active", "deactivated"]);
+
+/** Tenant root (class tenant, RLS key = id). Slug is globally unique forever and immutable. */
+export const organisations = pgTable(
+  "organisations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    slug: text("slug").notNull(),
+    name: text("name").notNull(),
+    status: orgStatus("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("organisations_slug_key").on(t.slug),
+    check("organisations_name_len", sql`length(btrim(${t.name})) between 1 and 200`),
+  ],
+);
+
+/** Identity plane (class identity): no tenant_id, no RLS. Lowercased email. */
+export const users = pgTable(
+  "users",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("users_email_key").on(t.email),
+    check("users_email_lower", sql`${t.email} = lower(${t.email})`),
+    check("users_email_shape", sql`${t.email} ~ '^[^@\\s]+@[^@\\s]+$'`),
+  ],
+);
+
+/** Tenant class. One membership per (tenant, user); one role per membership. */
+export const memberships = pgTable(
+  "memberships",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => organisations.id, { onDelete: "restrict" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    role: membershipRole("role").notNull().default("learner"),
+    status: membershipStatus("status").notNull().default("invited"),
+    deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("memberships_tenant_id_id_key").on(t.tenantId, t.id),
+    unique("memberships_tenant_user_key").on(t.tenantId, t.userId),
+    index("memberships_user_idx").on(t.userId),
+    check(
+      "memberships_deactivated_consistent",
+      sql`(${t.status} = 'deactivated') = (${t.deactivatedAt} IS NOT NULL)`,
+    ),
+  ],
+);
+
+/** Identity class, no RLS: resolves /t/<slug> to a tenant before any tenant is set. Written by provisioning only. */
+export const tenantSlugs = pgTable(
+  "tenant_slugs",
+  {
+    slug: text("slug").primaryKey(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => organisations.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique("tenant_slugs_tenant_id_key").on(t.tenantId)],
+);
+
 export type Role = typeof roles.$inferSelect;
 export type NewRole = typeof roles.$inferInsert;
 export type Topic = typeof topics.$inferSelect;
@@ -204,3 +282,11 @@ export type ResourceSuggestion = typeof resourceSuggestions.$inferSelect;
 export type NewResourceSuggestion = typeof resourceSuggestions.$inferInsert;
 export type RateLimit = typeof rateLimits.$inferSelect;
 export type NewRateLimit = typeof rateLimits.$inferInsert;
+export type Organisation = typeof organisations.$inferSelect;
+export type NewOrganisation = typeof organisations.$inferInsert;
+export type User = typeof users.$inferSelect;
+export type NewUser = typeof users.$inferInsert;
+export type Membership = typeof memberships.$inferSelect;
+export type NewMembership = typeof memberships.$inferInsert;
+export type TenantSlug = typeof tenantSlugs.$inferSelect;
+export type NewTenantSlug = typeof tenantSlugs.$inferInsert;

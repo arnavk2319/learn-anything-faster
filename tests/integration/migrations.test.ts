@@ -29,14 +29,18 @@ async function applyDown(client: pg.PoolClient): Promise<void> {
 
 const TABLES = [
   "learn_feedback",
+  "memberships",
+  "organisations",
   "rate_limits",
   "resource_suggestions",
   "resources",
   "role_topics",
   "roles",
+  "tenant_slugs",
   "topic_edges",
   "topics",
   "transition_requests",
+  "users",
 ];
 
 async function tables(client: pg.PoolClient, schema: string): Promise<string[]> {
@@ -144,6 +148,87 @@ describe.skipIf(!isDbAvailable())("migrations against Postgres", () => {
     ).toBe(true);
     // RESTRICT: cannot delete a topic that has resources
     expect(await fails("delete from topics where id = 't1'")).toBe(true);
+    await client.query("rollback");
+  });
+
+  it("tenant model (T-129): RLS, slug rules, immutability, memberships", async () => {
+    await applyDown(client);
+    await applyUp(client, schema);
+    // RLS on the tenant tables, with USING and WITH CHECK; none on identity tables.
+    const rls = await client.query<{
+      n: string;
+      rs: boolean;
+      rf: boolean;
+      q: string | null;
+      w: string | null;
+    }>(
+      `select c.relname n, c.relrowsecurity rs, c.relforcerowsecurity rf, p.polqual::text q, p.polwithcheck::text w
+         from pg_class c join pg_namespace s on s.oid = c.relnamespace
+         left join pg_policy p on p.polrelid = c.oid
+        where s.nspname = $1 and c.relname in ('organisations','memberships','users','tenant_slugs') order by 1`,
+      [schema],
+    );
+    const by = Object.fromEntries(rls.rows.map((r) => [r.n, r]));
+    for (const t of ["organisations", "memberships"]) {
+      expect(by[t]).toMatchObject({ rs: true, rf: true });
+      expect(by[t]!.q).toBeTruthy();
+      expect(by[t]!.w).toBeTruthy();
+    }
+    for (const t of ["users", "tenant_slugs"]) expect(by[t]).toMatchObject({ rs: false, q: null });
+
+    await client.query("begin");
+    const org = (slug: string) =>
+      client.query("insert into organisations (slug,name) values ($1,'Acme') returning id", [slug]);
+    const { rows } = await org("acme-co");
+    const tid = rows[0].id as string;
+    expect(await fails("insert into organisations (slug,name) values ('admin','x')")).toBe(true);
+    expect(await fails("insert into organisations (slug,name) values ('acme-co','x')")).toBe(true);
+    for (const bad of ["ab", "a--b", "-abc", "Abc1", "t"]) {
+      expect(await fails("insert into organisations (slug,name) values ($1,'x')", [bad])).toBe(
+        true,
+      );
+    }
+    expect(await fails("insert into organisations (slug,name) values ('ok-slug','  ')")).toBe(true);
+    // slug is immutable
+    expect(await fails("update organisations set slug = 'other-co' where id = $1", [tid])).toBe(
+      true,
+    );
+    expect(await fails("update organisations set status = 'suspended' where id = $1", [tid])).toBe(
+      false,
+    );
+
+    // tenant_slugs: unique per tenant, reserved rejected, immutable
+    await client.query("insert into tenant_slugs (slug, tenant_id) values ('acme-co', $1)", [tid]);
+    expect(
+      await fails("insert into tenant_slugs (slug, tenant_id) values ('acme-co', $1)", [tid]),
+    ).toBe(true);
+    expect(
+      await fails("insert into tenant_slugs (slug, tenant_id) values ('admin', $1)", [tid]),
+    ).toBe(true);
+    expect(await fails("update tenant_slugs set slug = 'zzz-co'")).toBe(true);
+
+    // users: lowercased email
+    const u = await client.query("insert into users (email) values ($1) returning id", [mail("a")]);
+    expect(await fails("insert into users (email) values ($1)", [mail("A")])).toBe(true);
+    expect(await fails("insert into users (email) values ($1)", [mail("a")])).toBe(true);
+    expect(await fails("insert into users (email) values ('not-an-email')")).toBe(true);
+
+    // memberships: role enum, unique (tenant,user), deactivated consistency, FKs
+    const uid = u.rows[0].id as string;
+    const ins =
+      "insert into memberships (tenant_id,user_id,role,status,deactivated_at) values ($1,$2,$3,$4,$5)";
+    expect(await fails(ins, [tid, uid, "manager", "active", null])).toBe(true);
+    expect(await fails(ins, [tid, uid, "platform_admin", "active", null])).toBe(true);
+    expect(await fails(ins, [tid, uid, "learner", "deactivated", null])).toBe(true);
+    expect(await fails(ins, [tid, uid, "learner", "active", "2026-01-01"])).toBe(true);
+    expect(
+      await fails(ins, [tid, "00000000-0000-0000-0000-000000000000", "learner", "active", null]),
+    ).toBe(true);
+    expect(await fails(ins, [tid, uid, "tenant_admin", "active", null])).toBe(false);
+    expect(await fails(ins, [tid, uid, "learner", "active", null])).toBe(true); // one membership per (tenant,user)
+    // RESTRICT: cannot delete an organisation or user that is referenced
+    expect(await fails("delete from organisations where id = $1", [tid])).toBe(true);
+    expect(await fails("delete from users where id = $1", [uid])).toBe(true);
     await client.query("rollback");
   });
 
