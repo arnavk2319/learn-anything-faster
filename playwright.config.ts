@@ -23,6 +23,7 @@ export default defineConfig({
             process.env.DATABASE_URL_TEST ??
             "postgres://postgres:postgres@localhost:54329/laf_test",
           FORM_RATE_LIMIT: "1000",
+          B2B_ENABLED: "true", // /for-teams and /api/pilot-request are 404 without it (T-150)
           // Learn pages only build approved content; e2e uses approved copies of the T-037 sample (T-045).
           LEARN_CONTENT_DIR: fileURLToPath(new URL("./e2e/fixtures/learn", import.meta.url)),
         },
