@@ -4,7 +4,7 @@ import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { handleLinkCheck } from "../../apps/web/lib/linkcheck/http";
 import { runLinkCheck, type Deps, type LinkDb } from "../../apps/web/lib/linkcheck/service";
-import { roadmapDbFromPg } from "../../apps/web/lib/roadmap/service";
+import { roadmapDbFromPg } from "../../apps/web/lib/db/testing";
 import { seedContent } from "../../scripts/lib/content/seed.ts";
 import { validateContent } from "../../scripts/lib/content/validate.ts";
 import { res, validFixture, writeFixture } from "../fixtures/content-fixture.ts";

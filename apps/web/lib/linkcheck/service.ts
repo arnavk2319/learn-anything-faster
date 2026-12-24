@@ -1,10 +1,10 @@
 // Link checker. No model calls. fetch, lookup and clock are injected so tests need no network.
 import { and, eq, sql } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { SharedDb } from "../db";
 import { resources } from "../../db/schema";
 import { guardUrl, type LookupFn } from "./ssrf";
 
-export type LinkDb = Pick<NodePgDatabase, "select" | "update">;
+export type LinkDb = Pick<SharedDb, "select" | "update">;
 export type Verdict = "live" | "dead" | "inconclusive";
 
 export const LIMITS = {

@@ -1,26 +1,91 @@
-// Every table with its isolation class (T-129; consumed by T-131). "global" = shared content, "tenant" = RLS by
-// tenant key, "identity" = no tenant_id, accessed only through the identity module.
+// Every table with its isolation class and expected runtime grants (T-129, T-132; consumed by T-131).
+// "global" = shared content, "tenant" = RLS by tenant key, "identity" = no tenant_id, accessed only through the
+// identity module. `runtime` is the exact DML set the laf_runtime role holds (tests/isolation/grants.test.ts).
 export type TableClass = "global" | "tenant" | "identity";
+export type Privilege = "select" | "insert" | "update" | "delete";
 export interface TableEntry {
   class: TableClass;
+  /** One line: why the table has this class. Mandatory (registry test fails on blank). */
+  reason: string;
+  /** Expected table-level runtime grants. TRUNCATE, REFERENCES and TRIGGER are never granted. */
+  runtime: readonly Privilege[];
+  /** Column-level grants held instead of a table-level one (resources: link-check cron only). */
+  runtimeColumns?: { update: readonly string[] };
   /** Column the tenant policy keys on. "id" only for organisations (the tenant root). */
   tenantKey?: "tenant_id" | "id";
 }
 
+const RW: readonly Privilege[] = ["select", "insert", "update", "delete"];
+
 export const TABLE_REGISTRY: Record<string, TableEntry> = {
-  // existing tables: global per ADR-0021 s5 (T-132 revisits)
-  roles: { class: "global" },
-  topics: { class: "global" },
-  topic_edges: { class: "global" },
-  role_topics: { class: "global" },
-  resources: { class: "global" },
-  transition_requests: { class: "global" },
-  resource_suggestions: { class: "global" },
-  rate_limits: { class: "global" },
-  learn_feedback: { class: "global" },
-  // T-129
-  organisations: { class: "tenant", tenantKey: "id" },
-  memberships: { class: "tenant", tenantKey: "tenant_id" },
-  users: { class: "identity" },
-  tenant_slugs: { class: "identity" },
+  roles: {
+    class: "global",
+    reason: "curated catalog, seeded by the owner role, never written at runtime",
+    runtime: ["select"],
+  },
+  topics: {
+    class: "global",
+    reason: "curated catalog, seeded by the owner role, never written at runtime",
+    runtime: ["select"],
+  },
+  topic_edges: {
+    class: "global",
+    reason: "curated catalog, seeded by the owner role, never written at runtime",
+    runtime: ["select"],
+  },
+  role_topics: {
+    class: "global",
+    reason: "curated catalog, seeded by the owner role, never written at runtime",
+    runtime: ["select"],
+  },
+  resources: {
+    class: "global",
+    reason: "curated catalog; only the link-check cron mutates status and last_checked_at",
+    runtime: ["select"],
+    runtimeColumns: { update: ["status", "last_checked_at"] },
+  },
+  transition_requests: {
+    class: "global",
+    reason: "anonymous v1 form, no tenant owner, insert-only",
+    runtime: ["select", "insert"],
+  },
+  resource_suggestions: {
+    class: "global",
+    reason: "anonymous v1 form, no tenant owner, insert-only",
+    runtime: ["select", "insert"],
+  },
+  rate_limits: {
+    class: "global",
+    reason: "per-key counters for anonymous endpoints; upsert plus pruning delete",
+    runtime: RW,
+  },
+  learn_feedback: {
+    class: "global",
+    reason: "anonymous Learn ratings; upsert plus retention delete and note update",
+    runtime: RW,
+  },
+  organisations: {
+    class: "tenant",
+    reason: "the tenant root; RLS keyed on its own id (T-129)",
+    runtime: RW,
+    tenantKey: "id",
+  },
+  memberships: {
+    class: "tenant",
+    reason: "tenant-owned membership rows; RLS keyed on tenant_id (T-129)",
+    runtime: RW,
+    tenantKey: "tenant_id",
+  },
+  users: {
+    class: "identity",
+    reason:
+      "no tenant_id by design; only the identity module touches it (T-129; grants not tightened, T-133)",
+    runtime: RW,
+  },
+  tenant_slugs: {
+    class: "identity",
+    reason:
+      "slug to tenant lookup before a tenant is known; identity module only (T-129; grants not tightened, T-133)",
+    runtime: RW,
+  },
 };

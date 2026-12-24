@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handleHealth, handleRoadmap, ROADMAP_CACHE } from "../../apps/web/lib/roadmap/http";
-import { roadmapDbFromPg } from "../../apps/web/lib/roadmap/service";
+import { roadmapDbFromPg } from "../../apps/web/lib/db/testing";
 import { roadmapResponseSchema } from "../../apps/web/lib/roadmap/schema";
 import { seedContent } from "../../scripts/lib/content/seed.ts";
 import { validateContent } from "../../scripts/lib/content/validate.ts";

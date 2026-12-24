@@ -1,6 +1,6 @@
 // Request -> Response handlers, separated from the route files so tests can call them directly.
 import { sql } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import type { SharedDb } from "../db";
 import { roadmapQuerySchema, type ApiError, type HealthResponse } from "./schema";
 import { getRoadmap, type RoadmapDb } from "./service";
 
@@ -29,7 +29,7 @@ export async function handleRoadmap(req: Request, db: () => Promise<RoadmapDb>):
   }
 }
 
-export type HealthDb = Pick<NodePgDatabase, "execute">;
+export type HealthDb = Pick<SharedDb, "execute">;
 
 export async function handleHealth(db: () => Promise<HealthDb>): Promise<Response> {
   try {

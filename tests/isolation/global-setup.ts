@@ -119,6 +119,15 @@ export default async function setup(project: TestProject): Promise<() => Promise
     ]) {
       await owner.current.query(stmt);
     }
+    // T-132: the real 0005 SQL (guarded on laf_runtime) re-targeted at the scratch role, after the blanket T-130 grants.
+    const grants = readFileSync(
+      join(process.cwd(), "apps/web/db/migrations/0005_runtime_grants.sql"),
+      "utf8",
+    );
+    if (!grants.includes("laf_runtime")) throw new Error("0005 no longer names laf_runtime");
+    await owner.current.query(
+      grants.replaceAll("'laf_runtime'", `'${role}'`).replaceAll("laf_runtime", role),
+    );
   } catch (e) {
     await cleanup().catch(() => undefined);
     throw e;

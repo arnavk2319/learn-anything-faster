@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { formDbFromPg } from "../../apps/web/lib/forms/service";
+import { formDbFromPg } from "../../apps/web/lib/db/testing";
 import { createDbLimiter } from "../../apps/web/lib/forms/rate-limit-db";
 import { closePool, dropSchema, isDbAvailable, resetSchema } from "./harness";
 
