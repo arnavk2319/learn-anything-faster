@@ -3,9 +3,16 @@ import Link from "next/link";
 const ITEMS = [
   { href: "", label: "Settings", key: "settings" },
   { href: "/members", label: "Members", key: "members" },
+  { href: "/paths", label: "Paths", key: "paths" },
 ] as const;
 
-export function AdminNav({ slug, current }: { slug: string; current: "settings" | "members" }) {
+export function AdminNav({
+  slug,
+  current,
+}: {
+  slug: string;
+  current: "settings" | "members" | "paths";
+}) {
   return (
     <nav aria-label="Admin" className="flex gap-1 border-b border-border">
       {ITEMS.map((i) => (

@@ -33,6 +33,7 @@ const TABLES = [
   "login_tokens",
   "memberships",
   "organisations",
+  "path_assignments",
   "progress",
   "rate_limits",
   "resource_suggestions",

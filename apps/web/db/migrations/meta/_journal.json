@@ -64,6 +64,13 @@
       "when": 1798220447867,
       "tag": "0008_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798228736320,
+      "tag": "0009_path_assignments",
+      "breakpoints": true
     }
   ]
 }
