@@ -1,0 +1,98 @@
+{
+  "actions": [
+    "branding.read",
+    "branding.update",
+    "export.csv",
+    "members.change_role",
+    "members.deactivate",
+    "members.invite",
+    "members.reactivate",
+    "members.read",
+    "members.read_email",
+    "paths.assign",
+    "paths.read_assigned",
+    "profile.read",
+    "profile.update",
+    "progress.read",
+    "progress.update"
+  ],
+  "cells": {
+    "branding.read": {
+      "learner": "tenant",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "branding.update": {
+      "learner": "none",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "export.csv": {
+      "learner": "none",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "members.change_role": {
+      "learner": "none",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "members.deactivate": {
+      "learner": "none",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "members.invite": {
+      "learner": "none",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "members.reactivate": {
+      "learner": "none",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "members.read": {
+      "learner": "none",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "members.read_email": {
+      "learner": "none",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "paths.assign": {
+      "learner": "none",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "paths.read_assigned": {
+      "learner": "tenant",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "profile.read": {
+      "learner": "self",
+      "platform_admin": "none",
+      "tenant_admin": "self"
+    },
+    "profile.update": {
+      "learner": "self",
+      "platform_admin": "none",
+      "tenant_admin": "self"
+    },
+    "progress.read": {
+      "learner": "self",
+      "platform_admin": "none",
+      "tenant_admin": "tenant"
+    },
+    "progress.update": {
+      "learner": "self",
+      "platform_admin": "none",
+      "tenant_admin": "self"
+    }
+  },
+  "roles": ["learner", "platform_admin", "tenant_admin"],
+  "selfForbidden": ["members.change_role", "members.deactivate"]
+}

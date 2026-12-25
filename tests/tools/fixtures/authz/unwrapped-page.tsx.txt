@@ -1,0 +1,4 @@
+// Fixture: a tenant page that is not wrapped. Must trip A2.
+export default function Page() {
+  return null;
+}

@@ -1,0 +1,5 @@
+"use server";
+// Fixture: a server action with no authz wrapper. Must trip A3.
+export async function inviteMember(slug: string, email: string) {
+  return { ok: true };
+}
