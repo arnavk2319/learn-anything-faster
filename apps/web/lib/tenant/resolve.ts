@@ -7,7 +7,7 @@ import type { SessionPort, SessionProvider } from "./session-port";
 export type TenantResolution =
   { ok: true; tenantId: TenantId; slug: string } | { ok: false; status: 404 | 403 };
 
-const SLUG = /^[a-z0-9][a-z0-9-]{1,38}$/;
+export const SLUG = /^[a-z0-9][a-z0-9-]{1,38}$/;
 
 /** First segment after /t/, lowercased. Only `/t/<slug>` or `/t/<slug>/...`; anything else is null. */
 export function parseSlugFromPath(pathname: string): string | null {
