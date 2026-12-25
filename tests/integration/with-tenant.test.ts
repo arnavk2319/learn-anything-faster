@@ -61,7 +61,8 @@ beforeAll(async () => {
   // Design section 7 grants, with a throwaway local password.
   await admin.query(
     `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'laf_runtime') THEN
-       CREATE ROLE laf_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION; END IF; END $$`,
+       CREATE ROLE laf_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION; END IF;
+       EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$`,
   );
   await admin.query(`ALTER ROLE laf_runtime PASSWORD '${ROLE_PW}'`);
   await admin.query(`GRANT CONNECT ON DATABASE ${DB} TO laf_runtime`);

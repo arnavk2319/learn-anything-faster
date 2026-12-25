@@ -1,0 +1,6 @@
+// Fixture: route code reaching for the unscoped door. Must trip A6.
+import { withTenant } from "@/lib/db";
+export const GET = withAuthz("branding.read", tenantResource, async ({ tenantId }) => {
+  await withTenant(tenantId, async () => 1);
+  return Response.json({});
+});
