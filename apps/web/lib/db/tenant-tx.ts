@@ -2,7 +2,7 @@
 // Every builder carries the explicit tenant filter (layer 1); RLS under laf_runtime is layer 2.
 import { and, eq, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { memberships, organisations } from "../../db/schema";
+import { memberships, organisations, progress } from "../../db/schema";
 import { TABLE_REGISTRY } from "../../db/table-registry";
 import { TenantConfigError, TenantMismatchError } from "./errors";
 import type { RuntimeDb } from "./pool";
@@ -11,7 +11,7 @@ import type { RuntimeDb } from "./pool";
 // tenant-raw: type definition
 export type TenantRawTx = Parameters<Parameters<RuntimeDb["transaction"]>[0]>[0];
 
-export type TenantTable = typeof organisations | typeof memberships;
+export type TenantTable = typeof organisations | typeof memberships | typeof progress;
 
 interface TenantTableInfo {
   /** Row/insert property that holds the tenant key. */
@@ -23,10 +23,11 @@ interface TenantTableInfo {
 export const TENANT_TABLE_INFO: Record<string, TenantTableInfo> = {
   organisations: { prop: "id", column: organisations.id },
   memberships: { prop: "tenantId", column: memberships.tenantId },
+  progress: { prop: "tenantId", column: progress.tenantId },
 };
 
 function nameOf(t: TenantTable): string {
-  const entry = Object.entries({ organisations, memberships }).find(([, v]) => v === t);
+  const entry = Object.entries({ organisations, memberships, progress }).find(([, v]) => v === t);
   if (!entry || TABLE_REGISTRY[entry[0]]?.class !== "tenant") {
     throw new TenantConfigError("table is not a tenant table");
   }
@@ -43,6 +44,14 @@ export interface TenantTx {
   insert<T extends TenantTable>(
     table: T,
   ): { values(v: T["$inferInsert"] | T["$inferInsert"][]): PromiseLike<Rows<T>> };
+  /** INSERT ... ON CONFLICT (target) DO UPDATE SET set [WHERE setWhere] RETURNING. Tenant key is stamped. */
+  upsert<T extends TenantTable>(
+    table: T,
+    row: T["$inferInsert"],
+    opts: { target: PgColumn[]; set: Partial<T["$inferInsert"]>; setWhere?: SQL },
+  ): PromiseLike<Rows<T>>;
+  /** INSERT ... ON CONFLICT DO NOTHING RETURNING (rows actually inserted). Tenant key is stamped. */
+  insertIgnore<T extends TenantTable>(table: T, rows: T["$inferInsert"][]): PromiseLike<Rows<T>>;
   update<T extends TenantTable>(table: T): { set(v: Partial<T["$inferInsert"]>): Scoped<Rows<T>> };
   delete<T extends TenantTable>(table: T): Scoped<Rows<T>>;
   // tenant-raw: type definition
@@ -100,6 +109,31 @@ export function makeTenantTx(
         );
       },
     }),
+    upsert: (t, row, opts) => {
+      const vals = check(t, row as Record<string, unknown>);
+      return rows(
+        need()
+          .insert(t)
+          .values(vals as never)
+          .onConflictDoUpdate({
+            target: opts.target,
+            set: opts.set as never,
+            ...(opts.setWhere ? { setWhere: opts.setWhere } : {}),
+          })
+          .returning(),
+      );
+    },
+    insertIgnore: (t, list) => {
+      if (list.length === 0) return Promise.resolve([] as never);
+      const vals = list.map((r) => check(t, r as Record<string, unknown>));
+      return rows(
+        need()
+          .insert(t)
+          .values(vals as never)
+          .onConflictDoNothing()
+          .returning(),
+      );
+    },
     update: (t) => ({
       set: (v) => {
         const safe = v as Record<string, unknown>;
