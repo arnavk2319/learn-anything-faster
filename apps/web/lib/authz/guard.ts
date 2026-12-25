@@ -32,6 +32,7 @@ export type Resolver<P> = (c: {
   req: Request;
   params: P;
   tenantId: TenantId;
+  session: AuthedSession;
 }) => Promise<ResourceRef | null>;
 
 /** Default resolver for collection actions: the tenant itself. */
@@ -55,6 +56,8 @@ export interface GuardDeps {
   appOrigin?: () => string | undefined;
   /** Next.js bindings (injected by default-guard.ts so this file and its tests never load Next types). */
   next?: NextBindings;
+  /** Feature flag gate: false answers an empty 404 before any session or DB work. Unset = always on. */
+  enabled?: () => boolean;
   /** Error class tag only (for Sentry); never a message or stack. */
   report?: (errorClass: string) => void;
 }
@@ -99,6 +102,7 @@ export function createGuard(deps: GuardDeps = {}) {
     params: P,
     handler: (c: AuthzCtx<P>) => Promise<T>,
   ): Promise<Core<T>> {
+    if (deps.enabled && !deps.enabled()) return { ok: false, status: 404, body: "empty" };
     const t = await requireTenantSession(req, deps.sessions, lookup);
     if (t instanceof Response)
       return {
@@ -120,7 +124,7 @@ export function createGuard(deps: GuardDeps = {}) {
         if (!m || m.status !== "active" || m.role !== session.role)
           return { ok: false, status: 401, body: "empty" };
       }
-      const resource = await resolve({ tx, req, params, tenantId });
+      const resource = await resolve({ tx, req, params, tenantId, session });
       if (!resource) return { ok: false, status: 404, body: "nf" };
       const decision = authorize(session, action, resource);
       if (!decision.allow) {

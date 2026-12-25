@@ -1,12 +1,9 @@
-import { handlePut } from "@/lib/progress/handler";
+import { withAuthz } from "@/lib/authz";
 import { progressDeps } from "@/lib/progress/deps";
+import { ownProgress, progressPut } from "@/lib/progress/handler";
 
 export const dynamic = "force-dynamic";
 
-export async function PUT(
-  req: Request,
-  ctx: { params: Promise<{ slug: string; topicId: string }> },
-): Promise<Response> {
-  const { topicId } = await ctx.params;
-  return handlePut(req, topicId, progressDeps());
-}
+export const PUT = withAuthz("progress.update", ownProgress, async (c) =>
+  progressPut(c, progressDeps()),
+);

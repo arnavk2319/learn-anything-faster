@@ -1,8 +1,6 @@
-import { handleGet } from "@/lib/progress/handler";
-import { progressDeps } from "@/lib/progress/deps";
+import { withAuthz } from "@/lib/authz";
+import { ownProgress, progressGet } from "@/lib/progress/handler";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request): Promise<Response> {
-  return handleGet(req, progressDeps());
-}
+export const GET = withAuthz("progress.read", ownProgress, async (c) => progressGet(c));

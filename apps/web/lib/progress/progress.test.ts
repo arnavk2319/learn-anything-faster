@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { handleGet, handleImport, handlePut, type ProgressDeps } from "./handler";
+import { createGuard } from "../authz/guard";
+import { ownProgress, progressGet, progressImport, progressPut } from "./handler";
 import { buildImportPayload, filterKnownTopics } from "./import-payload";
 import {
   ImportBodySchema,
@@ -54,23 +55,30 @@ describe("import payload", () => {
   });
 });
 
-describe("handlers with the flag off", () => {
+describe("guarded handlers with the flag off", () => {
   it("return an empty 404 before touching sessions or the DB", async () => {
     const touched = vi.fn();
-    const deps: ProgressDeps = {
+    const guard = createGuard({
       enabled: () => false,
+      sessions: { get: async () => (touched(), null) },
+      lookup: async () => (touched(), null),
+      run: async () => (touched(), undefined as never),
+    });
+    const deps = {
       now: () => new Date(),
-      appOrigin: "http://localhost:3000",
-      sessions: () => (touched(), { get: async () => null }),
       knownTopics: async () => (touched(), []),
       limit: async () => (touched(), true),
       report: touched,
     };
     const url = "http://localhost:3000/t/acme/api/progress";
+    const params = Promise.resolve({ slug: "acme", topicId: "a" });
+    const g = guard.withAuthz("progress.read", ownProgress, async (c) => progressGet(c));
+    const p = guard.withAuthz("progress.update", ownProgress, async (c) => progressPut(c, deps));
+    const i = guard.withAuthz("progress.update", ownProgress, async (c) => progressImport(c, deps));
     for (const r of [
-      await handleGet(new Request(url), deps),
-      await handlePut(new Request(`${url}/a`, { method: "PUT" }), "a", deps),
-      await handleImport(new Request(`${url}/import`, { method: "POST" }), deps),
+      await g(new Request(url), { params }),
+      await p(new Request(`${url}/a`, { method: "PUT" }), { params }),
+      await i(new Request(`${url}/import`, { method: "POST" }), { params }),
     ]) {
       expect(r.status).toBe(404);
       expect(await r.text()).toBe("");

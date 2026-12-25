@@ -141,28 +141,39 @@ afterAll(async () => {
 
 async function h(enabled = true, knownOverride?: (ids: string[]) => Promise<string[]>) {
   const hd = await import("../../apps/web/lib/progress/handler");
+  const { createGuard } = await import("../../apps/web/lib/authz/guard");
   const { createSessionProvider } = await import("../../apps/web/lib/identity/session-provider");
   const reports: unknown[][] = [];
-  const deps = {
-    enabled: () => enabled,
+  const deps: import("../../apps/web/lib/progress/handler").ProgressDeps = {
     now: () => new Date(),
-    appOrigin: ORIGIN,
-    sessions: () => createSessionProvider({ dev: true }),
     knownTopics:
       knownOverride ??
       (async (ids: string[]) =>
         (await owner.query("select id from topics where id = any($1)", [ids])).rows.map(
-          (r) => r.id as string,
+          (r: { id: string }) => r.id,
         )),
     limit: async () => true,
     report: (...a: unknown[]) => void reports.push(a),
   };
+  const guard = createGuard({
+    sessions: createSessionProvider({ dev: true }),
+    appOrigin: () => ORIGIN,
+    enabled: () => enabled,
+  });
+  // Same wrapper shapes as the three route files.
+  const GET = guard.withAuthz("progress.read", hd.ownProgress, async (c) => hd.progressGet(c));
+  const PUT = guard.withAuthz("progress.update", hd.ownProgress, async (c) =>
+    hd.progressPut(c, deps),
+  );
+  const POST = guard.withAuthz("progress.update", hd.ownProgress, async (c) =>
+    hd.progressImport(c, deps),
+  );
   const get = (slug: string, cookie?: string, q = "") =>
-    hd.handleGet(
+    GET(
       new Request(`${ORIGIN}/t/${slug}/api/progress${q}`, {
         headers: cookie ? { cookie } : {},
       }),
-      deps,
+      { params: Promise.resolve({ slug }) },
     );
   const req = (method: string, path: string, body: unknown, cookie?: string) =>
     new Request(`${ORIGIN}${path}`, {
@@ -175,10 +186,14 @@ async function h(enabled = true, knownOverride?: (ids: string[]) => Promise<stri
       body: JSON.stringify(body),
     });
   const put = (slug: string, topic: string, body: unknown, cookie?: string, q = "") =>
-    hd.handlePut(req("PUT", `/t/${slug}/api/progress/${topic}${q}`, body, cookie), topic, deps);
+    PUT(req("PUT", `/t/${slug}/api/progress/${topic}${q}`, body, cookie), {
+      params: Promise.resolve({ slug, topicId: topic }),
+    });
   const imp = (slug: string, body: unknown, cookie?: string) =>
-    hd.handleImport(req("POST", `/t/${slug}/api/progress/import`, body, cookie), deps);
-  return { get, put, imp, reports, hd, deps };
+    POST(req("POST", `/t/${slug}/api/progress/import`, body, cookie), {
+      params: Promise.resolve({ slug }),
+    });
+  return { get, put, imp, reports, PUT };
 }
 
 const dbIt = AVAILABLE ? it : it.skip;
@@ -195,7 +210,7 @@ describe("progress API (T-146)", () => {
       const r2 = await x.put(slugA, "t-one", { state: "done" }, A1.cookie);
       expect(((await r2.json()) as { updatedAt: string }).updatedAt).toBe(body1.updatedAt);
       const g = await x.get(slugA, A1.cookie);
-      expect(g.headers.get("cache-control")).toBe("no-store");
+      expect(g.headers.get("cache-control")).toBe("private, no-store");
       const gb = (await g.json()) as {
         topics: Record<string, unknown>[];
         importAvailable: boolean;
@@ -376,13 +391,18 @@ describe("progress API (T-146)", () => {
       headers: { "content-type": "application/json", cookie: A1.cookie },
       body: "{}",
     });
-    expect((await x.hd.handlePut(noOrigin, "t-one", x.deps)).status).toBe(403);
+    expect(
+      (await x.PUT(noOrigin, { params: Promise.resolve({ slug: slugA, topicId: "t-one" }) }))
+        .status,
+    ).toBe(403);
     const text = new Request(`${ORIGIN}/t/${slugA}/api/progress/t-one`, {
       method: "PUT",
       headers: { origin: ORIGIN, "content-type": "text/plain", cookie: A1.cookie },
       body: "x",
     });
-    expect((await x.hd.handlePut(text, "t-one", x.deps)).status).toBe(415);
+    expect(
+      (await x.PUT(text, { params: Promise.resolve({ slug: slugA, topicId: "t-one" }) })).status,
+    ).toBe(415);
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   });

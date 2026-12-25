@@ -2,9 +2,11 @@
 // Kept apart from guard.ts so unit and security tests never load Next types.
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { b2bEnabled } from "../b2b/flag";
 import { createGuard } from "./guard";
 
 const guard = createGuard({
+  enabled: () => b2bEnabled(),
   next: {
     cookieHeader: async () => (await cookies()).toString(),
     notFound: () => notFound(),
