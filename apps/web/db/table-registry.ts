@@ -83,6 +83,13 @@ export const TABLE_REGISTRY: Record<string, TableEntry> = {
     runtime: RW,
     tenantKey: "tenant_id",
   },
+  invitations: {
+    class: "tenant",
+    reason:
+      "tenant-owned single-use invitation tokens (sha256 only); RLS keyed on tenant_id, accept URL carries the slug (T-134)",
+    runtime: RW,
+    tenantKey: "tenant_id",
+  },
   users: {
     class: "identity",
     reason:

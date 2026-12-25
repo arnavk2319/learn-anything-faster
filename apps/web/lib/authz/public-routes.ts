@@ -31,6 +31,14 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = [
     reason: "login confirmation page, before a session exists",
   },
   {
+    file: "apps/web/app/t/[slug]/auth/accept-invite/route.ts",
+    reason: "invitation redemption by single-use token, creates the session (T-134)",
+  },
+  {
+    file: "apps/web/app/t/[slug]/invite/page.tsx",
+    reason: "invitation confirmation page, shown before a session exists (T-134)",
+  },
+  {
     file: "apps/web/app/actions/forms.ts",
     reason: "public marketing capture forms, no tenant data",
   },

@@ -14,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -286,6 +287,44 @@ export const progress = pgTable(
   ],
 );
 
+/**
+ * Tenant class (T-134). One open (unused) invitation per (tenant, email); a resend replaces it in one upsert.
+ * Only the sha256 of the emailed token is stored. Used rows are kept as history.
+ */
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => organisations.id, { onDelete: "restrict" }),
+    email: text("email").notNull(),
+    role: membershipRole("role").notNull().default("learner"),
+    invitedBy: uuid("invited_by")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("invitations_token_hash_key").on(t.tokenHash),
+    uniqueIndex("invitations_open_per_email_idx")
+      .on(t.tenantId, t.email)
+      .where(sql`${t.usedAt} IS NULL`),
+    index("invitations_tenant_created_idx").on(t.tenantId, t.createdAt),
+    index("invitations_expires_idx").on(t.expiresAt),
+    check("invitations_email_lower", sql`${t.email} = lower(${t.email})`),
+    check(
+      "invitations_email_shape",
+      sql`${t.email} ~ '^[^@\\s]+@[^@\\s]+$' and length(${t.email}) <= 254`,
+    ),
+    check("invitations_token_hash_hex", sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
+    check("invitations_expiry_after_create", sql`${t.expiresAt} > ${t.createdAt}`),
+  ],
+);
+
 /** Identity class, no RLS: resolves /t/<slug> to a tenant before any tenant is set. Written by provisioning only. */
 export const tenantSlugs = pgTable(
   "tenant_slugs",
@@ -390,6 +429,8 @@ export type Membership = typeof memberships.$inferSelect;
 export type NewMembership = typeof memberships.$inferInsert;
 export type DbProgress = typeof progress.$inferSelect;
 export type NewDbProgress = typeof progress.$inferInsert;
+export type DbInvitation = typeof invitations.$inferSelect;
+export type NewDbInvitation = typeof invitations.$inferInsert;
 export type TenantSlug = typeof tenantSlugs.$inferSelect;
 export type NewTenantSlug = typeof tenantSlugs.$inferInsert;
 export type SessionRow = typeof sessions.$inferSelect;

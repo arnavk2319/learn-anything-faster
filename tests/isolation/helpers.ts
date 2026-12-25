@@ -283,6 +283,11 @@ const mail = (): string => `iso-${hex()}${String.fromCharCode(64)}example.test`;
 export const OVERRIDES: Record<string, (tenantId: string) => Row> = {
   organisations: (tenantId) => ({ id: tenantId, slug: `iso-${hex()}`, name: "Isolation test org" }),
   users: () => ({ email: mail() }),
+  invitations: () => ({
+    email: mail(),
+    token_hash: randomBytes(32).toString("hex"),
+    expires_at: new Date(Date.now() + 86_400_000),
+  }),
 };
 
 export interface Ctx {
