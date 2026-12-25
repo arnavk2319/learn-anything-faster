@@ -1,7 +1,7 @@
 -- T-152 down: restores the table-level UPDATE that 0005 granted, then removes the branding columns.
 DO $$ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'laf_runtime') THEN
-    REVOKE UPDATE ("logo_url", "accent_color") ON "organisations" FROM laf_runtime;
+    REVOKE UPDATE ("logo_url", "accent_color", "status") ON "organisations" FROM laf_runtime;
     GRANT UPDATE ON "organisations" TO laf_runtime;
   END IF;
 END $$;

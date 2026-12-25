@@ -261,12 +261,11 @@ describe("migration 0010 as the runtime role", () => {
     expect(await upd("accent_color = '#ABCDEF'")).toBe("23514");
   });
   dbIt(
-    "name, slug and status are permission denied; branding columns succeed for the current tenant only",
+    "name and slug are permission denied (status is allowed for suspend and resume); branding columns succeed for the current tenant only",
     async () => {
       for (const [col, v] of [
         ["name", "'zzz'"],
         ["slug", "'zzz-new'"],
-        ["status", "'suspended'"],
       ] as const) {
         expect(
           await codeOf(tenantA, `update organisations set ${col} = ${v} where id = $1`, [tenantA]),
@@ -373,6 +372,21 @@ describe("PUT /t/[slug]/api/branding (T-152)", () => {
     for (let i = 0; i < 21; i++) last = await x.put(slugA, GOOD, A1.cookie);
     expect(last!.status).toBe(429);
     expect(last!.headers.get("retry-after")).toBe("3600");
+  });
+
+  dbIt("the branding route cannot change status, name or slug", async () => {
+    const x = await h();
+    const before = await org(tenantA);
+    for (const extra of [{ status: "suspended" }, { name: "x" }, { slug: "x-new" }]) {
+      expect((await x.put(slugA, { ...GOOD, ...extra }, A1.cookie)).status).toBe(400);
+    }
+    expect(await x.put(slugA, GOOD, A1.cookie).then((r) => r.status)).toBe(200);
+    const after = await org(tenantA);
+    expect([after.status, after.name, after.slug]).toEqual([
+      before.status,
+      before.name,
+      before.slug,
+    ]);
   });
 
   dbIt("flag off gives an empty 404", async () => {
