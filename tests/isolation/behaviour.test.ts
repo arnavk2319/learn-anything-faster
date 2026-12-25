@@ -93,7 +93,11 @@ describe.skipIf(!AVAILABLE).each(TENANT_TABLES)("tenant table $name", ({ name, k
   it("A cannot update B's row, nor move its own row to B", async () => {
     const pk = await primaryKey(owner, name);
     const touch = (await columnsOf(owner, name)).find(
-      (c) => c.name !== pk && c.name !== key && !c.fkTable,
+      (c) =>
+        c.name !== pk &&
+        c.name !== key &&
+        !c.fkTable &&
+        (TABLE_REGISTRY[name]?.runtimeColumns?.update.includes(c.name) ?? true),
     );
     const before = (
       await owner.query(`select * from ${q(name)} where ${q(pk)} = $1`, [seededRow(B, name)[pk]])
@@ -105,12 +109,17 @@ describe.skipIf(!AVAILABLE).each(TENANT_TABLES)("tenant table $name", ({ name, k
       return (await c.query(sql, [seededRow(B, name)[pk]])).rowCount;
     });
     expect(n).toBe(0);
-    // Whole-table update only ever touches A's rows.
+    // Whole-table update only ever touches A's rows (column-limited tables update an allowed column, T-152).
+    const setCol = TABLE_REGISTRY[name]?.runtimeColumns?.update[0] ?? pk;
     const all = await inTenantTx(
       rt,
       A,
       async (c) =>
-        (await c.query(`update ${q(name)} set ${q(pk)} = ${q(pk)} returning ${q(key)} as k`)).rows,
+        (
+          await c.query(
+            `update ${q(name)} set ${q(setCol)} = ${q(setCol)} returning ${q(key)} as k`,
+          )
+        ).rows,
       "rollback",
     );
     expect(all.every((r) => r.k === A)).toBe(true);

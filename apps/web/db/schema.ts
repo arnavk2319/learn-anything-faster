@@ -205,10 +205,22 @@ export const organisations = pgTable(
     status: orgStatus("status").notNull().default("active"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    /** T-152 branding. Null = no logo. Shape backstop only; the host rules live in lib/tenant/logo-url.ts. */
+    logoUrl: text("logo_url"),
+    /** T-152 branding. Null = default theme. `#rrggbb` lowercase; the contrast rule is app-level. */
+    accentColor: text("accent_color"),
   },
   (t) => [
     unique("organisations_slug_key").on(t.slug),
     check("organisations_name_len", sql`length(btrim(${t.name})) between 1 and 200`),
+    check(
+      "organisations_logo_url_shape",
+      sql`${t.logoUrl} IS NULL OR (length(${t.logoUrl}) <= 500 AND ${t.logoUrl} ~ '^https://[^\s"<>]+$')`,
+    ),
+    check(
+      "organisations_accent_shape",
+      sql`${t.accentColor} IS NULL OR ${t.accentColor} ~ '^#[0-9a-f]{6}$'`,
+    ),
   ],
 );
 
