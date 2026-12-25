@@ -59,7 +59,7 @@ beforeAll(async () => {
        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'laf_runtime') THEN
          CREATE ROLE laf_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION;
        END IF;
-     EXCEPTION WHEN duplicate_object THEN NULL; END $$`,
+     EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$`,
   );
   await admin.query(
     `CREATE ROLE ${ROLE} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${ROLE_PW}' IN ROLE laf_runtime`,
