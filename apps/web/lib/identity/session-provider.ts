@@ -1,7 +1,7 @@
 // The real SessionProvider (T-133 design s4.4). Reads the per-slug cookie, validates the row, re-checks the
 // membership under RLS, slides the idle expiry. Any failure is "no session" (null).
 import { eq } from "drizzle-orm";
-import { memberships } from "../../db/schema";
+import { memberships, organisations } from "../../db/schema";
 import { parseTenantId, withTenant } from "../db";
 import { runtimeExec, type IdentityExec } from "../db/identity-exec";
 import { deleteSessionRow } from "../db/identity-sessions";
@@ -28,9 +28,13 @@ export function createSessionProvider(
       const row = await validateSession(exec, hash, at);
       if (!row) return null;
       const tenantId = parseTenantId(row.tenantId);
-      const m = await withTenant(tenantId, async (tx) =>
-        (await tx.from(memberships).where(eq(memberships.id, row.membershipId))).at(0),
-      );
+      const found = await withTenant(tenantId, async (tx) => ({
+        m: (await tx.from(memberships).where(eq(memberships.id, row.membershipId))).at(0),
+        org: (await tx.from(organisations)).at(0),
+      }));
+      const m = found.m;
+      // T-138: a suspended tenant has no valid session (empty 403 upstream); sessions are kept so resume restores them.
+      if (found.org?.status === "suspended") return null;
       if (!m || m.status !== "active" || m.userId !== row.userId) {
         await deleteSessionRow(exec, hash);
         await revokeAllForMembership(exec, row.membershipId);

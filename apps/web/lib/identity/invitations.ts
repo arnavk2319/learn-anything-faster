@@ -8,13 +8,7 @@ import type { AuthzCtx } from "../authz/guard";
 import { parseTenantId, withTenant, type TenantTx } from "../db";
 import { rowsOf } from "../db/identity-exec";
 import { cookieName, readCookie, serializeSessionCookie } from "./cookie";
-import {
-  INVITE_TTL_MS,
-  LIST_LIMIT,
-  PENDING_CAP,
-  PRUNE_AFTER_MS,
-  PRUNE_BATCH,
-} from "./invite-config";
+import { LIST_LIMIT, PENDING_CAP, PRUNE_AFTER_MS, PRUNE_BATCH } from "./invite-config";
 import type { CheckInviteAllowed } from "./invite-limits";
 import { buildInviteMail } from "./invite-mail";
 import {
@@ -28,7 +22,8 @@ import { parseSlugFromPath } from "../tenant/resolve";
 import { sameAppOrigin, type Limiter } from "./login-link";
 import type { SessionRole } from "./lifetimes";
 import { createSession } from "./sessions";
-import { generateToken, hashToken } from "./tokens";
+import { insertInvitation } from "./invite-store";
+import { hashToken } from "./tokens";
 
 export interface InviteDeps {
   now(): Date;
@@ -121,16 +116,13 @@ export async function createInvitation(c: AuthzCtx<unknown>, deps: InviteDeps): 
     WHERE u.email = ${email} AND m.tenant_id = ${tenantId}::uuid AND m.status = 'active' LIMIT 1`),
   );
   if (active.length === 0) {
-    const { token, hash } = generateToken();
-    const expiresAt = new Date(now.getTime() + INVITE_TTL_MS);
-    // tenant-raw: ON CONFLICT upsert on the partial unique index (resend replaces); tenant_id set explicitly, RLS WITH CHECK applies
-    await tx.raw.execute(sql`
-      INSERT INTO invitations (tenant_id, email, role, invited_by, token_hash, expires_at, created_at)
-      VALUES (${tenantId}::uuid, ${email}, ${role}::membership_role, ${session.userId}::uuid, ${hash},
-        ${expiresAt}::timestamptz, ${now}::timestamptz)
-      ON CONFLICT (tenant_id, email) WHERE used_at IS NULL DO UPDATE SET
-        token_hash = excluded.token_hash, role = excluded.role, invited_by = excluded.invited_by,
-        expires_at = excluded.expires_at, created_at = excluded.created_at`);
+    const token = await insertInvitation(tx, {
+      tenantId,
+      email,
+      role,
+      invitedBy: session.userId,
+      now,
+    });
     // tenant-raw: bounded housekeeping of this tenant's old used or expired invitations
     await tx.raw.execute(sql`
       DELETE FROM invitations WHERE ctid IN (
@@ -210,6 +202,9 @@ export async function acceptInvitationTx(
   make: typeof createSession = createSession,
 ): Promise<AcceptResult> {
   return withTenant(parseTenantId(tenantId), async (tx: TenantTx) => {
+    // T-138: a suspended tenant cannot accept (generic failure, nothing claimed).
+    const [org] = await tx.from(organisations);
+    if (org?.status === "suspended") return null;
     const claimed = await tx
       .update(invitations)
       .set({ usedAt: now })

@@ -260,6 +260,8 @@ export const dbLinkStore: LinkStore = {
         .where(and(eq(memberships.userId, userId), eq(memberships.status, "active"))!);
       if (!m) return null;
       const [org] = await tx.from(organisations);
+      // T-138: a suspended tenant gets the same generic outcome as an unknown member.
+      if (org?.status === "suspended") return null;
       return { membershipId: m.id, userId, orgName: org?.name ?? "" };
     });
   },
@@ -279,6 +281,8 @@ export const dbVerifyOps = {
     return withTenant(parseTenantId(i.tenantId), async (tx) => {
       const [m] = await tx.from(memberships).where(eq(memberships.id, i.membershipId));
       if (!m || m.status !== "active" || m.userId !== i.userId) return null;
+      const [org] = await tx.from(organisations);
+      if (org?.status === "suspended") return null;
       // tenant-raw: sessions is identity class, written in the same tx as the membership check
       return createSession(tx.raw, { ...i, role: m.role as SessionRole });
     });
