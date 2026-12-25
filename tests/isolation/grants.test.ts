@@ -113,7 +113,11 @@ describe.skipIf(!AVAILABLE)("anonymous write paths work as the runtime role", ()
   afterAll(async () => {
     // Global tables are empty in a fresh scratch DB; leave them that way for the other suites.
     if (AVAILABLE) {
-      await owner.query(`truncate ${GLOBAL_TABLES.map(q).join(", ")} restart identity cascade`);
+      // `topics` is referenced by tenant-class `progress` (T-146): a cascading truncate would wipe the rows the
+      // behaviour suite seeds in the same scratch DB. Empty every other global table, then drop only unreferenced topics.
+      const rest = GLOBAL_TABLES.filter((t) => t !== "topics");
+      await owner.query(`truncate ${rest.map(q).join(", ")} restart identity cascade`);
+      await owner.query("delete from topics where id not in (select topic_id from progress)");
     }
   });
 

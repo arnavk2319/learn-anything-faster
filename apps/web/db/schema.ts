@@ -240,6 +240,8 @@ export const memberships = pgTable(
     role: membershipRole("role").notNull().default("learner"),
     status: membershipStatus("status").notNull().default("invited"),
     deactivatedAt: timestamp("deactivated_at", { withTimezone: true }),
+    /** Set once by the one-time browser progress import (T-146); null = not imported yet. */
+    progressImportedAt: timestamp("progress_imported_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -250,6 +252,37 @@ export const memberships = pgTable(
       "memberships_deactivated_consistent",
       sql`(${t.status} = 'deactivated') = (${t.deactivatedAt} IS NOT NULL)`,
     ),
+  ],
+);
+
+export const progressState = pgEnum("progress_state", ["opened", "done"]);
+
+/** Tenant class (T-146). One row per (membership, topic). Own-rows filtering is done by the API, RLS separates companies. */
+export const progress = pgTable(
+  "progress",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull(),
+    // Single-column FK: the T-131 row generator only detects these. The composite FK below is the real guard.
+    membershipId: uuid("membership_id")
+      .notNull()
+      .references(() => memberships.id, { onDelete: "cascade" }),
+    // Topic ids never change and are never deleted: no ON UPDATE CASCADE.
+    topicId: text("topic_id")
+      .notNull()
+      .references(() => topics.id, { onDelete: "restrict" }),
+    state: progressState("state").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("progress_membership_topic_key").on(t.membershipId, t.topicId),
+    foreignKey({
+      name: "progress_membership_tenant_fk",
+      columns: [t.tenantId, t.membershipId],
+      foreignColumns: [memberships.tenantId, memberships.id],
+    }).onDelete("cascade"),
+    index("progress_tenant_topic_idx").on(t.tenantId, t.topicId),
   ],
 );
 
@@ -355,6 +388,8 @@ export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type Membership = typeof memberships.$inferSelect;
 export type NewMembership = typeof memberships.$inferInsert;
+export type DbProgress = typeof progress.$inferSelect;
+export type NewDbProgress = typeof progress.$inferInsert;
 export type TenantSlug = typeof tenantSlugs.$inferSelect;
 export type NewTenantSlug = typeof tenantSlugs.$inferInsert;
 export type SessionRow = typeof sessions.$inferSelect;

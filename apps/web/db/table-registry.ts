@@ -76,6 +76,13 @@ export const TABLE_REGISTRY: Record<string, TableEntry> = {
     runtime: RW,
     tenantKey: "tenant_id",
   },
+  progress: {
+    class: "tenant",
+    reason:
+      "per-membership learner progress; RLS keyed on tenant_id, composite FK to memberships (T-146)",
+    runtime: RW,
+    tenantKey: "tenant_id",
+  },
   users: {
     class: "identity",
     reason:
