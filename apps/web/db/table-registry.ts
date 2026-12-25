@@ -90,6 +90,13 @@ export const TABLE_REGISTRY: Record<string, TableEntry> = {
     runtime: RW,
     tenantKey: "tenant_id",
   },
+  path_assignments: {
+    class: "tenant",
+    reason:
+      "tenant-owned company path assignments; RLS keyed on tenant_id, composite FK to memberships (T-147)",
+    runtime: RW,
+    tenantKey: "tenant_id",
+  },
   users: {
     class: "identity",
     reason:

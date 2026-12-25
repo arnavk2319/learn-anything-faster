@@ -115,9 +115,13 @@ describe.skipIf(!AVAILABLE)("anonymous write paths work as the runtime role", ()
     if (AVAILABLE) {
       // `topics` is referenced by tenant-class `progress` (T-146): a cascading truncate would wipe the rows the
       // behaviour suite seeds in the same scratch DB. Empty every other global table, then drop only unreferenced topics.
-      const rest = GLOBAL_TABLES.filter((t) => t !== "topics");
+      // Same for `roles`, referenced by tenant-class `path_assignments` (T-147).
+      const rest = GLOBAL_TABLES.filter((t) => t !== "topics" && t !== "roles");
       await owner.query(`truncate ${rest.map(q).join(", ")} restart identity cascade`);
       await owner.query("delete from topics where id not in (select topic_id from progress)");
+      await owner.query(
+        "delete from roles where id not in (select from_role from path_assignments union select to_role from path_assignments)",
+      );
     }
   });
 

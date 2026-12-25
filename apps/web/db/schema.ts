@@ -325,6 +325,43 @@ export const invitations = pgTable(
   ],
 );
 
+/**
+ * Tenant class (T-147). One row per (company, from role, to role): whole-company path assignment.
+ * The roadmap stays a query; only the endpoint pair is stored. Curation is checked by the app (data can change).
+ */
+export const pathAssignments = pgTable(
+  "path_assignments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id").notNull(),
+    fromRole: text("from_role")
+      .notNull()
+      .references(() => roles.id, { onDelete: "restrict" }),
+    toRole: text("to_role")
+      .notNull()
+      .references(() => roles.id, { onDelete: "restrict" }),
+    // Single-column FK so the T-131 row generator detects it; the composite FK below is the real guard.
+    assignedByMembershipId: uuid("assigned_by_membership_id")
+      .notNull()
+      .references(() => memberships.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("path_assignments_tenant_pair_key").on(t.tenantId, t.fromRole, t.toRole),
+    foreignKey({
+      name: "path_assignments_tenant_fk",
+      columns: [t.tenantId],
+      foreignColumns: [organisations.id],
+    }).onDelete("restrict"),
+    foreignKey({
+      name: "path_assignments_assigned_by_fk",
+      columns: [t.tenantId, t.assignedByMembershipId],
+      foreignColumns: [memberships.tenantId, memberships.id],
+    }).onDelete("restrict"),
+    check("path_assignments_distinct_roles", sql`${t.fromRole} <> ${t.toRole}`),
+  ],
+);
+
 /** Identity class, no RLS: resolves /t/<slug> to a tenant before any tenant is set. Written by provisioning only. */
 export const tenantSlugs = pgTable(
   "tenant_slugs",
@@ -429,6 +466,7 @@ export type Membership = typeof memberships.$inferSelect;
 export type NewMembership = typeof memberships.$inferInsert;
 export type DbProgress = typeof progress.$inferSelect;
 export type NewDbProgress = typeof progress.$inferInsert;
+export type DbPathAssignment = typeof pathAssignments.$inferSelect;
 export type DbInvitation = typeof invitations.$inferSelect;
 export type NewDbInvitation = typeof invitations.$inferInsert;
 export type TenantSlug = typeof tenantSlugs.$inferSelect;
