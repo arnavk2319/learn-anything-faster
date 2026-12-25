@@ -66,8 +66,10 @@ export const TABLE_REGISTRY: Record<string, TableEntry> = {
   },
   organisations: {
     class: "tenant",
-    reason: "the tenant root; RLS keyed on its own id (T-129)",
-    runtime: RW,
+    reason:
+      "the tenant root; RLS keyed on its own id (T-129); runtime UPDATE is column-limited to branding and status (T-152)",
+    runtime: ["select", "insert", "delete"],
+    runtimeColumns: { update: ["logo_url", "accent_color", "status"] },
     tenantKey: "id",
   },
   memberships: {

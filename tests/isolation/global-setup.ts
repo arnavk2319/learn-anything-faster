@@ -128,6 +128,16 @@ export default async function setup(project: TestProject): Promise<() => Promise
     await owner.current.query(
       grants.replaceAll("'laf_runtime'", `'${role}'`).replaceAll("laf_runtime", role),
     );
+    // T-152: the guarded tail of 0010 (organisations UPDATE narrowed to the branding columns), same re-targeting.
+    const branding = readFileSync(
+      join(process.cwd(), "apps/web/db/migrations/0010_t152_branding.sql"),
+      "utf8",
+    );
+    const tail = branding.split("--> statement-breakpoint").find((s) => s.includes("laf_runtime"));
+    if (!tail) throw new Error("0010 no longer names laf_runtime");
+    await owner.current.query(
+      tail.replaceAll("'laf_runtime'", `'${role}'`).replaceAll("laf_runtime", role),
+    );
   } catch (e) {
     await cleanup().catch(() => undefined);
     throw e;

@@ -76,4 +76,17 @@ describe("security headers", () => {
     }
     expect(pp).toContain("clipboard-write=(self)");
   });
+
+  it("tenant scope widens img-src to https only and leaves other directives alone (T-152)", () => {
+    const base = buildCsp({ dev: false });
+    const tenant = buildCsp({ dev: false }, "tenant");
+    expect(tenant).toContain("img-src 'self' data: blob: https:");
+    expect(base).not.toMatch(/img-src[^;]*https:/);
+    const rest = (c: string) => c.split("; ").filter((d) => !d.startsWith("img-src"));
+    expect(rest(tenant)).toEqual(rest(base));
+    const h = Object.fromEntries(
+      securityHeaders({ dev: false }, "tenant").map((x) => [x.key, x.value]),
+    );
+    expect(h["Content-Security-Policy"]).toBe(tenant);
+  });
 });
