@@ -1,0 +1,3 @@
+// Fixture: the only accepted form. Must produce no violation.
+import { withAuthz, tenantResource } from "@/lib/authz";
+export const GET = withAuthz("branding.read", tenantResource, async () => Response.json({}));

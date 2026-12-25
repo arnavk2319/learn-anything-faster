@@ -50,12 +50,12 @@ const unauthenticated = () => new Response(null, { status: 401 });
 /** Empty body and no content-type: nothing to learn from a 403. */
 const forbidden = () => new Response(null, { status: 403 });
 
-/** Route-handler helper: the tenant for this request, or the Response to return. */
-export async function requireTenant(
+/** Tenant plus the authenticated session for this request, or the Response to return (T-135 guard builds on this). */
+export async function requireTenantSession(
   req: Request,
   sessions?: SessionProvider,
   lookup: SlugLookup = lookupTenantIdBySlug,
-): Promise<{ tenantId: TenantId } | Response> {
+): Promise<{ tenantId: TenantId; slug: string; session: SessionPort } | Response> {
   const slug = parseSlugFromPath(new URL(req.url).pathname);
   if (!slug) return notFound();
   const resolved = await resolveTenant(slug, lookup);
@@ -67,6 +67,16 @@ export async function requireTenant(
   // No session (never signed in, expired, or membership deactivated) is 401; a session for another tenant is 403.
   if (!session) return unauthenticated();
   const res = authorizeTenant(resolved, session);
-  if (res.ok) return { tenantId: res.tenantId };
+  if (res.ok) return { tenantId: res.tenantId, slug, session };
   return res.status === 404 ? notFound() : forbidden();
+}
+
+/** Route-handler helper: the tenant for this request, or the Response to return. */
+export async function requireTenant(
+  req: Request,
+  sessions?: SessionProvider,
+  lookup: SlugLookup = lookupTenantIdBySlug,
+): Promise<{ tenantId: TenantId } | Response> {
+  const r = await requireTenantSession(req, sessions, lookup);
+  return r instanceof Response ? r : { tenantId: r.tenantId };
 }

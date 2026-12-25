@@ -1,0 +1,5 @@
+// Fixture: a tenant route handler that skips the guard. Must trip A1.
+export async function GET(req: Request) {
+  return Response.json({ members: [] });
+}
+export const POST = async () => new Response(null);
