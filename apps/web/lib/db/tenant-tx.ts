@@ -2,7 +2,7 @@
 // Every builder carries the explicit tenant filter (layer 1); RLS under laf_runtime is layer 2.
 import { and, eq, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
-import { memberships, organisations, progress } from "../../db/schema";
+import { invitations, memberships, organisations, progress } from "../../db/schema";
 import { TABLE_REGISTRY } from "../../db/table-registry";
 import { TenantConfigError, TenantMismatchError } from "./errors";
 import type { RuntimeDb } from "./pool";
@@ -11,7 +11,8 @@ import type { RuntimeDb } from "./pool";
 // tenant-raw: type definition
 export type TenantRawTx = Parameters<Parameters<RuntimeDb["transaction"]>[0]>[0];
 
-export type TenantTable = typeof organisations | typeof memberships | typeof progress;
+export type TenantTable =
+  typeof organisations | typeof memberships | typeof progress | typeof invitations;
 
 interface TenantTableInfo {
   /** Row/insert property that holds the tenant key. */
@@ -24,10 +25,13 @@ export const TENANT_TABLE_INFO: Record<string, TenantTableInfo> = {
   organisations: { prop: "id", column: organisations.id },
   memberships: { prop: "tenantId", column: memberships.tenantId },
   progress: { prop: "tenantId", column: progress.tenantId },
+  invitations: { prop: "tenantId", column: invitations.tenantId },
 };
 
 function nameOf(t: TenantTable): string {
-  const entry = Object.entries({ organisations, memberships, progress }).find(([, v]) => v === t);
+  const entry = Object.entries({ organisations, memberships, progress, invitations }).find(
+    ([, v]) => v === t,
+  );
   if (!entry || TABLE_REGISTRY[entry[0]]?.class !== "tenant") {
     throw new TenantConfigError("table is not a tenant table");
   }
