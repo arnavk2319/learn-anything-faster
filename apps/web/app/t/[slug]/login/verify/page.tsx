@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { ConfirmSignIn } from "@/components/auth/ConfirmSignIn";
+import { TenantBar } from "@/components/tenant/TenantBar";
 import { b2bEnabled } from "@/lib/b2b/flag";
 import { parseSlugFromPath, resolveTenant } from "@/lib/tenant/resolve";
 
@@ -15,15 +16,19 @@ export default async function VerifyPage({ params }: { params: Promise<{ slug: s
   if (!b2bEnabled()) notFound();
   const { slug: raw } = await params;
   const slug = parseSlugFromPath(`/t/${encodeURIComponent(raw)}`);
-  if (!slug || !(await resolveTenant(slug)).ok) notFound();
+  const tenant = slug ? await resolveTenant(slug) : null;
+  if (!slug || !tenant?.ok) notFound();
   return (
-    <main className="flex flex-1 flex-col gap-6 px-4 pt-8 pb-12 md:px-16 md:pt-14">
-      <header className="max-w-xl">
-        <h1 className="text-[28px] leading-[1.15] font-bold md:text-[34px]">Confirm sign in</h1>
-      </header>
-      <section aria-label="Confirm sign in" className="max-w-md">
-        <ConfirmSignIn slug={slug} />
-      </section>
-    </main>
+    <>
+      <TenantBar tenantId={tenant.tenantId} />
+      <main className="flex flex-1 flex-col gap-6 px-4 pt-8 pb-12 md:px-16 md:pt-14">
+        <header className="max-w-xl">
+          <h1 className="text-[28px] leading-[1.15] font-bold md:text-[34px]">Confirm sign in</h1>
+        </header>
+        <section aria-label="Confirm sign in" className="max-w-md">
+          <ConfirmSignIn slug={slug} />
+        </section>
+      </main>
+    </>
   );
 }

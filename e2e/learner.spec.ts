@@ -57,9 +57,7 @@ async function expectDenied(page: Page, path: string, hidden: string[] = []) {
 const A = `/t/${SLUG.alpha}`;
 const PAIR = `${A}/paths/dev/ml-dev`;
 
-// The confirm page (ConfirmSignIn) cannot be driven in the dev server: React strict mode runs its effect twice and the
-// first run strips the token from the URL, so the page always shows "This link does not work" under `next dev`
-// (reported in T-157 Findings). The redemption itself is the real POST route the page calls, exercised here.
+// Here the redemption is the real POST route the confirm page calls; the page itself is driven in a later test.
 test("member signs in with the emailed-link token, lands on home, token is single use, signs out", async ({
   page,
   baseURL,
@@ -242,12 +240,40 @@ test("no session on a learner page redirects to that tenant's login", async ({ p
   await expect(page).toHaveURL(new RegExp(`${A}/login$`));
 });
 
-// KNOWN GAP (T-157 Findings): app/t/[slug]/layout.tsx renders the tenant's public branding (company name) for any
-// visitor of the slug before the guard runs, so a tenant B session sees tenant A's company name on A's URLs. No path,
-// progress or member data is exposed. test.fail() keeps CI green while the gap exists and turns red the moment it is
-// fixed, so the marker must then be removed.
+// T-158: the tenant layout no longer renders the company name; only public routes and guarded pages do, so a tenant B
+// session cannot see tenant A's name on A's URLs.
 test("tenant B session does not see tenant A's company name on A's pages", async ({ page }) => {
-  test.fail();
   await signedIn(page, "bob", SLUG.alpha);
   await expectDenied(page, A, [ORG.alpha]);
+});
+
+// T-158 accepted risk: denied pages are HTTP 200 (loading.tsx streams first), so we assert the body instead: the
+// not-found UI is shown and no tenant string is present. Pages carry robots noindex, which keeps the 200 from
+// being indexed as a soft 404.
+test("denied learner pages show the not-found UI, no tenant strings, noindex", async ({ page }) => {
+  await signedIn(page, "bob", SLUG.alpha);
+  for (const path of [A, PAIR, `${A}/admin`, `${A}/admin/members`]) {
+    await page.goto(path);
+    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    const html = await page.content();
+    for (const h of [ORG.alpha, ORG.bravo, "e2e-admin-a", "e2e-pia", "Developer"]) {
+      expect(html, `${path} leaks ${h}`).not.toContain(h);
+    }
+  }
+});
+
+test("anonymous visitor still sees the company name on the login page", async ({ page }) => {
+  await page.goto(`${A}/login`);
+  await expect(page.getByText(ORG.alpha, { exact: true })).toBeVisible();
+});
+
+test("confirm page shows Continue (not the error) for a valid fragment, even in dev strict mode", async ({
+  page,
+}) => {
+  const token = await issueLoginToken("ada");
+  await page.goto(`${A}/login/verify#t=${token}`);
+  await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+  await expect(page.getByText("This link does not work")).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(new RegExp(`${A}$`));
 });

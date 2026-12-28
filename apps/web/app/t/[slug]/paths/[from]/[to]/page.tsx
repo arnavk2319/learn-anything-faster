@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { PathDetail } from "@/components/learner/PathDetail";
 import { PausedNotice } from "@/components/learner/PausedNotice";
+import { TenantBar } from "@/components/tenant/TenantBar";
 import { withAuthzPage } from "@/lib/authz";
 import { isPausedMember } from "@/lib/learner/paused";
 import { assignedPairResource, loadPathDetail } from "@/lib/learner/path-detail";
@@ -18,13 +19,16 @@ export default withAuthzPage(
     const detail = await loadPathDetail(tx, session.membershipId, params.from, params.to);
     if (!detail) notFound();
     return (
-      <PathDetail
-        slug={params.slug}
-        isAdmin={session.role === "tenant_admin"}
-        from={params.from}
-        to={params.to}
-        detail={detail}
-      />
+      <>
+        <TenantBar tenantId={tx.tenantId} />
+        <PathDetail
+          slug={params.slug}
+          isAdmin={session.role === "tenant_admin"}
+          from={params.from}
+          to={params.to}
+          detail={detail}
+        />
+      </>
     );
   },
   {

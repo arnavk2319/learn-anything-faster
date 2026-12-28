@@ -184,5 +184,7 @@ export async function issueSession(who: Who, cookieSlug?: string) {
 
 /** Clears the per-IP verify limiter so repeated local runs never hit the hourly cap. */
 export async function clearAuthLimits(): Promise<void> {
-  await db().query(`DELETE FROM rate_limits WHERE key LIKE 'auth-%'`);
+  // Limiter keys are sha256 hashes (rate-limit-db.ts), so a LIKE on the action prefix never matched and the
+  // 30/hour verify limit accumulated across runs. Local test database only; the table holds nothing else of value.
+  await db().query(`DELETE FROM rate_limits`);
 }
