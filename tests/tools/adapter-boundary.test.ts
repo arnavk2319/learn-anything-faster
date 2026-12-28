@@ -46,9 +46,19 @@ describe("adapter boundary", () => {
       .map((f) => relative(".", f).split(sep).join("/"))
       .filter((f) => !f.startsWith(ADAPTER_DIR + "/"))
       .filter((f) => !SKIP_PREFIX.some((p) => f.startsWith(p)))
-      .filter((f) => f !== "tests/tools/adapter-boundary.test.ts");
+      .filter((f) => f !== "tests/tools/adapter-boundary.test.ts")
+      .filter((f) => f !== "scripts/mail-send-test.ts"); // manual TTY-only test-send, imports the Resend adapter directly
     const violations = files.flatMap((f) => findViolations(f, readFileSync(f, "utf8")));
     expect(violations).toEqual([]);
+  });
+
+  it("no client component imports the adapters (the Resend key stays server-side, T-160)", () => {
+    const files = walk("apps/web")
+      .map((f) => f.split(sep).join("/"))
+      .filter((f) => !f.startsWith(ADAPTER_DIR + "/"))
+      .filter((f) => /^\s*["']use client["']/m.test(readFileSync(f, "utf8").slice(0, 400)));
+    const bad = files.filter((f) => /from\s+["'][^"']*lib\/adapters/.test(readFileSync(f, "utf8")));
+    expect(bad).toEqual([]);
   });
 
   it("the deliberately bad fixture is caught, proving the rule can fail", () => {

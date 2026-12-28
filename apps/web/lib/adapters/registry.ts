@@ -1,6 +1,7 @@
 import type { IdentityBroker, JobQueue, Mailer, ObjectStore } from "./types";
 import { LocalIdentityBroker } from "./local/identity-broker";
 import { LocalMailer } from "./local/mailer";
+import { ResendMailer, resendConfigFromEnv } from "./resend/mailer";
 import { MemoryJobQueue } from "./local/job-queue";
 import { LocalObjectStore } from "./local/object-store";
 
@@ -14,6 +15,7 @@ const registries = {
     envVar: "MAILER_ADAPTER",
     adapters: {
       local: (env) => new LocalMailer({ smtpUrl: env.SMTP_URL ?? "smtp://localhost:1025" }),
+      resend: (env) => new ResendMailer(resendConfigFromEnv(env)),
     },
   },
   objectStore: {
@@ -66,6 +68,19 @@ function chosenName(kind: Kind, env: Env): string {
 /** Fails fast (call at startup) when any *_ADAPTER variable names an unknown adapter. */
 export function assertAdapterConfig(env: Env = process.env): void {
   for (const kind of Object.keys(registries) as Kind[]) chosenName(kind, env);
+  if (chosenName("mailer", env) === "resend") resendConfigFromEnv(env); // names the variable, never a value
+  // Production B2B must not run on the loopback mailer (T-160). B2B off: unchanged. Skipped during `next build`.
+  const b2bOn = ["true", "1"].includes(env.B2B_ENABLED?.trim().toLowerCase() ?? "");
+  if (
+    env.NODE_ENV === "production" &&
+    env.NEXT_PHASE !== "phase-production-build" &&
+    b2bOn &&
+    chosenName("mailer", env) === "local"
+  ) {
+    throw new Error(
+      'MAILER_ADAPTER must not be "local" in production with B2B_ENABLED on; set MAILER_ADAPTER=resend',
+    );
+  }
 }
 
 export function createAdapters(env: Env = process.env): AdapterSet {
