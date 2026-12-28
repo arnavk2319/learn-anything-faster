@@ -43,6 +43,8 @@ export interface MemberProgressQuery {
   page?: number;
   sort?: MemberSort;
   dir?: SortDir;
+  /** Rows per page. Defaults to PAGE_SIZE; the CSV export (T-149) asks for one page of cap + 1 rows. */
+  pageSize?: number;
 }
 
 /** Parses untrusted search params into a safe query (unknown values fall back to defaults). */
@@ -50,7 +52,7 @@ export function parseMemberQuery(sp: {
   page?: string | string[];
   sort?: string | string[];
   dir?: string | string[];
-}): Required<MemberProgressQuery> {
+}): Required<Omit<MemberProgressQuery, "pageSize">> {
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const page = Number.parseInt(one(sp.page) ?? "1", 10);
   const sort = MEMBER_SORTS.find((s) => s === one(sp.sort)) ?? "name";
@@ -65,6 +67,7 @@ export async function listMemberProgress(
   const page = Math.max(1, Math.floor(q.page ?? 1));
   const sort: MemberSort = q.sort ?? "name";
   const dir: SortDir = q.dir === "desc" ? "desc" : "asc";
+  const pageSize = Math.max(1, Math.floor(q.pageSize ?? PAGE_SIZE));
 
   // tenant-raw: statements run on the guard's transaction; every one filters by tenant id explicitly (and RLS applies)
   const raw = tx.raw;
@@ -155,7 +158,7 @@ export async function listMemberProgress(
       FROM memberships m JOIN users u ON u.id = m.user_id
       WHERE m.tenant_id = ${tx.tenantId}::uuid
       ORDER BY ${order}
-      LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`),
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`),
   );
   const total = memberRows.length ? Number(memberRows[0]!.total) : 0;
   const rows = memberRows.map((r) =>
@@ -168,5 +171,5 @@ export async function listMemberProgress(
       done: topicSets.map((_, i) => Number(r[`d${i}`])),
     }),
   );
-  return { paths, rows, total, page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+  return { paths, rows, total, page, pageCount: Math.max(1, Math.ceil(total / pageSize)) };
 }

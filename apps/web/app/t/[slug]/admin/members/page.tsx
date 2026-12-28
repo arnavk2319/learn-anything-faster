@@ -3,6 +3,7 @@ import { AdminNav } from "@/components/admin/AdminNav";
 import { InviteMembers } from "@/components/admin/InviteMembers";
 import { MemberActions } from "@/components/admin/MemberActions";
 import Link from "next/link";
+import { EXPORT_ROW_CAP, TOO_MANY_MESSAGE } from "@/lib/members/csv";
 import {
   listMemberProgress,
   parseMemberQuery,
@@ -126,6 +127,20 @@ export default withAuthzPage(
                 ))}
               </tbody>
             </table>
+          )}
+          {data.total === 0 ? null : data.total > EXPORT_ROW_CAP ? (
+            <p
+              aria-disabled="true"
+              className="text-[length:var(--text-small)] text-muted-foreground"
+            >
+              Export CSV is unavailable. {TOO_MANY_MESSAGE}
+            </p>
+          ) : (
+            <p>
+              <a href={`/t/${params.slug}/api/members/export`} download className={SORT_LINK}>
+                Export CSV
+              </a>
+            </p>
           )}
           {data.paths.length === 0 && members.length > 0 ? (
             <p className="text-[length:var(--text-small)] text-muted-foreground">
