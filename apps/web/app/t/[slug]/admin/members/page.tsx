@@ -2,75 +2,165 @@ import { tenantResource, withAuthzPage } from "@/lib/authz";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { InviteMembers } from "@/components/admin/InviteMembers";
 import { MemberActions } from "@/components/admin/MemberActions";
-import { listMembers } from "@/lib/identity/members-list";
+import Link from "next/link";
+import {
+  listMemberProgress,
+  parseMemberQuery,
+  type MemberSort,
+  type SortDir,
+} from "@/lib/members/progress-list";
 
 export const metadata = { title: "Members", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 const ROLE = { learner: "Learner", tenant_admin: "Admin" } as const;
+const SORT_LINK =
+  "hit-area text-trail inline-flex min-h-(--hit-min) items-center hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none";
 const STATUS = { invited: "Invited", active: "Active", deactivated: "Deactivated" } as const;
 
 // Non-admins get the same not-found page as an unknown tenant (guard design: denial reveals nothing).
-export default withAuthzPage("members.read", tenantResource, async ({ tx, params, session }) => {
-  const members = await listMembers(tx);
-  return (
-    <main className="flex flex-1 flex-col gap-6 px-4 pt-8 pb-12 md:px-16 md:pt-14">
-      <header className="max-w-xl">
-        <h1 className="text-[length:var(--text-h1)] leading-[1.15] font-bold">Members</h1>
-      </header>
-      <AdminNav slug={params.slug} current="members" />
-      <section aria-labelledby="members-h" className="flex flex-col gap-3">
-        <h2 id="members-h" className="text-[length:var(--text-h2)] font-semibold">
-          People in your company
-        </h2>
-        {members.length === 0 ? (
-          <p className="text-muted-foreground">No members yet. Send your first invitation below.</p>
-        ) : (
-          <table className="w-full max-w-3xl border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border text-[length:var(--text-small)] text-muted-foreground">
-                <th scope="col" className="py-2 pr-4 font-medium">
-                  Email
-                </th>
-                <th scope="col" className="py-2 pr-4 font-medium">
-                  Role
-                </th>
-                <th scope="col" className="py-2 pr-4 font-medium">
-                  Status
-                </th>
-                <th scope="col" className="py-2 font-medium">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {members.map((m) => (
-                <tr key={m.id} className="border-b border-border">
-                  <td className="py-2 pr-4">{m.email}</td>
-                  <td className="py-2 pr-4">{ROLE[m.role]}</td>
-                  <td className="py-2 pr-4">{STATUS[m.status]}</td>
-                  <td className="py-2">
-                    {m.id === session.membershipId ? null : (
-                      <MemberActions
-                        slug={params.slug}
-                        id={m.id}
-                        email={m.email}
-                        status={m.status}
-                      />
-                    )}
-                  </td>
+export default withAuthzPage(
+  "members.read",
+  tenantResource,
+  async ({ tx, params, session, req }) => {
+    const q = parseMemberQuery(Object.fromEntries(new URL(req.url).searchParams));
+    const data = await listMemberProgress(tx, q);
+    const members = data.rows;
+    const href = (over: { page?: number; sort?: MemberSort; dir?: SortDir }) => {
+      const n = { ...q, ...over };
+      return `/t/${params.slug}/admin/members?page=${n.page}&sort=${n.sort}&dir=${n.dir}`;
+    };
+    const flip = (s: MemberSort): SortDir => (q.sort === s && q.dir === "asc" ? "desc" : "asc");
+    const arrow = (s: MemberSort) =>
+      q.sort === s ? (q.dir === "asc" ? " (ascending)" : " (descending)") : "";
+    const fmt = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "Never");
+    return (
+      <main className="flex flex-1 flex-col gap-6 px-4 pt-8 pb-12 md:px-16 md:pt-14">
+        <header className="max-w-xl">
+          <h1 className="text-[length:var(--text-h1)] leading-[1.15] font-bold">Members</h1>
+        </header>
+        <AdminNav slug={params.slug} current="members" />
+        <section aria-labelledby="members-h" className="flex flex-col gap-3">
+          <h2 id="members-h" className="text-[length:var(--text-h2)] font-semibold">
+            People in your company
+          </h2>
+          {members.length === 0 ? (
+            <p className="text-muted-foreground">
+              No members yet. Send your first invitation below.
+            </p>
+          ) : (
+            <table className="w-full max-w-5xl border-collapse text-left">
+              <thead>
+                <tr className="border-b border-border text-[length:var(--text-small)] text-muted-foreground">
+                  <th
+                    scope="col"
+                    className="py-2 pr-4 font-medium"
+                    aria-sort={
+                      q.sort === "name" ? (q.dir === "asc" ? "ascending" : "descending") : undefined
+                    }
+                  >
+                    <Link
+                      href={href({ sort: "name", dir: flip("name"), page: 1 })}
+                      className={SORT_LINK}
+                    >
+                      Email{arrow("name")}
+                    </Link>
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Role
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Status
+                  </th>
+                  {data.paths.map((p) => (
+                    <th key={p.label} scope="col" className="py-2 pr-4 font-medium">
+                      {p.label}
+                    </th>
+                  ))}
+                  <th
+                    scope="col"
+                    className="py-2 pr-4 font-medium"
+                    aria-sort={
+                      q.sort === "last_active"
+                        ? q.dir === "asc"
+                          ? "ascending"
+                          : "descending"
+                        : undefined
+                    }
+                  >
+                    <Link
+                      href={href({ sort: "last_active", dir: flip("last_active"), page: 1 })}
+                      className={SORT_LINK}
+                    >
+                      Last active{arrow("last_active")}
+                    </Link>
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-      <section aria-labelledby="invite-h" className="flex flex-col gap-3">
-        <h2 id="invite-h" className="text-[length:var(--text-h2)] font-semibold">
-          Invite a member
-        </h2>
-        <InviteMembers slug={params.slug} />
-      </section>
-    </main>
-  );
-});
+              </thead>
+              <tbody>
+                {members.map((m) => (
+                  <tr key={m.id} className="border-b border-border">
+                    <td className="py-2 pr-4">{m.email}</td>
+                    <td className="py-2 pr-4">{ROLE[m.role]}</td>
+                    <td className="py-2 pr-4">{STATUS[m.status]}</td>
+                    {data.paths.map((p, i) => (
+                      <td key={p.label} className="py-2 pr-4">
+                        {p.total === 0 ? "-" : `${m.done[i]} of ${p.total}`}
+                      </td>
+                    ))}
+                    <td className="py-2 pr-4">{fmt(m.lastActive)}</td>
+                    <td className="py-2">
+                      {m.id === session.membershipId ? null : (
+                        <MemberActions
+                          slug={params.slug}
+                          id={m.id}
+                          email={m.email}
+                          status={m.status}
+                        />
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {data.paths.length === 0 && members.length > 0 ? (
+            <p className="text-[length:var(--text-small)] text-muted-foreground">
+              No paths are assigned yet, so there is no progress to show. Assign one on the Paths
+              tab.
+            </p>
+          ) : null}
+          {data.pageCount > 1 ? (
+            <nav
+              aria-label="Pages"
+              className="flex items-center gap-4 text-[length:var(--text-small)]"
+            >
+              {q.page > 1 ? (
+                <Link href={href({ page: q.page - 1 })} className={SORT_LINK}>
+                  Previous page
+                </Link>
+              ) : null}
+              <span>
+                Page {Math.min(q.page, data.pageCount)} of {data.pageCount} ({data.total} members)
+              </span>
+              {q.page < data.pageCount ? (
+                <Link href={href({ page: q.page + 1 })} className={SORT_LINK}>
+                  Next page
+                </Link>
+              ) : null}
+            </nav>
+          ) : null}
+        </section>
+        <section aria-labelledby="invite-h" className="flex flex-col gap-3">
+          <h2 id="invite-h" className="text-[length:var(--text-h2)] font-semibold">
+            Invite a member
+          </h2>
+          <InviteMembers slug={params.slug} />
+        </section>
+      </main>
+    );
+  },
+);

@@ -200,8 +200,11 @@ export function createGuard(deps: GuardDeps = {}) {
     action: Action,
     resolve: Resolver<P>,
     Page: (c: AuthzCtx<P>) => Promise<unknown> | unknown,
-  ): (props: { params: Promise<P> }) => Promise<unknown> {
-    return async ({ params }) => {
+  ): (props: {
+    params: Promise<P>;
+    searchParams?: Promise<Record<string, string | string[] | undefined>>;
+  }) => Promise<unknown> {
+    return async ({ params, searchParams }) => {
       const next = deps.next;
       if (!next) throw new Error("next bindings missing");
       const { notFound, redirect } = next;
@@ -210,7 +213,12 @@ export function createGuard(deps: GuardDeps = {}) {
       if (!slug) return notFound();
       const req = await syntheticRequest(slug);
       // Pages read the cookie like a GET: use a GET request so the origin check does not apply.
-      const getReq = new Request(req.url, { method: "GET", headers: req.headers });
+      // Search params (T-148 paging and sort) reach the page as `c.req.url`'s query; they are untrusted input.
+      const url = new URL(req.url);
+      for (const [k, v] of Object.entries((await searchParams) ?? {}))
+        for (const one of Array.isArray(v) ? v : v === undefined ? [] : [v])
+          url.searchParams.append(k, one);
+      const getReq = new Request(url, { method: "GET", headers: req.headers });
       const r = await core(getReq, action, resolve, p, async (c) => Page(c));
       if (r.ok) return r.value;
       if (r.status === 401) redirect(`/t/${slug}/login`);
