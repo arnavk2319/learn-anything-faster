@@ -22,6 +22,7 @@ const OWNER_URL =
   process.env.DATABASE_URL_TEST ?? "postgres://postgres:postgres@localhost:54329/laf_test";
 const suffix = randomBytes(5).toString("hex");
 const DB = `laf_t130_${suffix}`;
+const ROLE = `laf_t130_${suffix}`;
 const ROLE_PW = randomBytes(18).toString("hex");
 const mail = (u: string) => `${u}${String.fromCharCode(64)}example.test`;
 
@@ -64,13 +65,15 @@ beforeAll(async () => {
        CREATE ROLE laf_runtime LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION; END IF;
        EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $$`,
   );
-  await admin.query(`ALTER ROLE laf_runtime PASSWORD '${ROLE_PW}'`);
-  await admin.query(`GRANT CONNECT ON DATABASE ${DB} TO laf_runtime`);
+  // Per-file member role: never ALTER the shared laf_runtime password (other files and runs use it).
+  await admin.query(
+    `CREATE ROLE ${ROLE} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${ROLE_PW}' IN ROLE laf_runtime`,
+  );
+  await admin.query(`GRANT CONNECT ON DATABASE ${DB} TO ${ROLE}`);
   for (const stmt of [
-    "REVOKE ALL ON SCHEMA public FROM laf_runtime",
-    "GRANT USAGE ON SCHEMA public TO laf_runtime",
-    "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO laf_runtime",
-    "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO laf_runtime",
+    `GRANT USAGE ON SCHEMA public TO ${ROLE}`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ${ROLE}`,
+    `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${ROLE}`,
   ]) {
     await owner.query(stmt);
   }
@@ -96,7 +99,7 @@ beforeAll(async () => {
     { tenantId: tenantB, userId: users[3]!.id, status: "active" },
   ]);
   await od.insert(schema.tenantSlugs).values({ slug: `alpha-${suffix}`, tenantId: tenantA });
-  process.env.DATABASE_URL_RUNTIME = urlFor(DB, "laf_runtime", ROLE_PW);
+  process.env.DATABASE_URL_RUNTIME = urlFor(DB, ROLE, ROLE_PW);
   process.env.DB_POOL_MAX = "5";
   process.env.NODE_ENV = "test";
 });
@@ -107,11 +110,12 @@ afterAll(async () => {
   await closeRuntimePool();
   await owner.end();
   await admin.query(`DROP DATABASE IF EXISTS ${DB} `);
+  await admin.query(`DROP ROLE IF EXISTS ${ROLE}`);
   await admin.end();
 });
 
 const runtimeClient = () => {
-  const p = new pg.Pool({ connectionString: urlFor(DB, "laf_runtime", ROLE_PW), max: 1 });
+  const p = new pg.Pool({ connectionString: urlFor(DB, ROLE, ROLE_PW), max: 1 });
   p.on("error", () => undefined);
   return p;
 };
