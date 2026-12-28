@@ -72,10 +72,18 @@ describe("path detail HTML", () => {
     done: 1,
     roadmapHref: "/roadmap/a/b",
   };
-  const render = (d = detail) =>
+  const render = (d = detail, isAdmin = false) =>
     renderToStaticMarkup(
-      createElement(PathDetail, { slug: "alpha", from: "a", to: "b", detail: d }),
+      createElement(PathDetail, { slug: "alpha", isAdmin, from: "a", to: "b", detail: d }),
     );
+
+  it("shell: admin link only for admins, none in learner HTML; Home and Sign out always", () => {
+    expect(render(detail, true)).toContain('href="/t/alpha/admin"');
+    const learner = render(detail, false);
+    expect(learner).not.toContain("/admin");
+    expect(learner).toContain('href="/t/alpha"');
+    expect(learner).toContain("Sign out");
+  });
 
   it("lists topics in order with states, links to the public roadmap, no email", () => {
     const html = render();

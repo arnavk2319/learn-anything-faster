@@ -14,7 +14,7 @@ export function AdminNav({
   current: "settings" | "members" | "paths";
 }) {
   return (
-    <nav aria-label="Admin" className="flex gap-1 border-b border-border">
+    <nav aria-label="Admin" className="flex flex-wrap gap-1 border-b border-border">
       {ITEMS.map((i) => (
         <Link
           key={i.key}
@@ -25,6 +25,12 @@ export function AdminNav({
           {i.label}
         </Link>
       ))}
+      <Link
+        href={`/t/${slug}`}
+        className="hit-area text-trail ml-auto inline-flex min-h-(--hit-min) items-center px-3 text-[length:var(--text-ui)] font-medium hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none"
+      >
+        Learner view
+      </Link>
     </nav>
   );
 }

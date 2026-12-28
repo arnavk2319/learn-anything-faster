@@ -15,6 +15,8 @@ describe("learner home HTML", () => {
     total: 4,
     done: 1,
     roadmapHref: "/roadmap/a/b",
+    fromRole: "a",
+    toRole: "b",
   };
   const render = (isAdmin: boolean, paths = [path]) =>
     renderToStaticMarkup(
@@ -26,6 +28,14 @@ describe("learner home HTML", () => {
     expect(html).toContain("1 of 4 topics done");
     expect(html).not.toMatch(/[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}/i);
     expect(html).not.toContain("/admin");
+  });
+
+  it("path card links to the in-tenant path page, with the public roadmap as a secondary link", () => {
+    const html = render(false);
+    expect(html).toContain('href="/t/alpha/paths/a/b"');
+    expect(html).toContain('href="/roadmap/a/b"');
+    expect(html).toContain('href="/t/alpha"');
+    expect(html).toContain("Sign out");
   });
 
   it("admin sees the Admin link; empty tenant shows the empty state without admin wording", () => {
@@ -48,6 +58,8 @@ describe("learner home HTML", () => {
       "../../app/t/[slug]/loading.tsx",
       "../../app/t/[slug]/error.tsx",
       "./LearnerHome.tsx",
+      "./LearnerNav.tsx",
+      "../admin/AdminNav.tsx",
       "./PausedNotice.tsx",
       "./SignOutButton.tsx",
     ])

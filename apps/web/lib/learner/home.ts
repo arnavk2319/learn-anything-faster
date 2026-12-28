@@ -17,6 +17,9 @@ export interface LearnerPath {
   done: number;
   /** Public Learn/roadmap page for the pair. */
   roadmapHref: string;
+  /** Catalog role ids, used to link to the in-tenant path page. */
+  fromRole: string;
+  toRole: string;
 }
 
 export async function loadLearnerPaths(tx: TenantTx, membershipId: string): Promise<LearnerPath[]> {
@@ -102,6 +105,8 @@ export async function loadLearnerPaths(tx: TenantTx, membershipId: string): Prom
       assignedAt: a.createdAt,
       total: order.length,
       done: order.filter((t) => done.has(t)).length,
+      fromRole: a.fromRole,
+      toRole: a.toRole,
       roadmapHref: `/roadmap/${encodeURIComponent(a.fromRole)}/${encodeURIComponent(a.toRole)}`,
     };
   });
