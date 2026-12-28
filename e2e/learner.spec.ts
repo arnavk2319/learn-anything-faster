@@ -1,0 +1,253 @@
+// T-157: learner flows against two seeded tenants (Alpha, Bravo) plus an empty one. See e2e/helpers/learner-world.ts.
+// Sign-in uses the real emailed-link verify page with a login token row (no SMTP needed); other tests start from a
+// real session row. Axe runs on every learner page and state at desktop and 360px.
+import { expect, test, type Page } from "@playwright/test";
+import { expectNoA11yViolations } from "./helpers/a11y.ts";
+import {
+  ORG,
+  SLUG,
+  clearAuthLimits,
+  closeWorld,
+  dbProgress,
+  issueLoginToken,
+  issueSession,
+  resetProgress,
+  seedLearnerWorld,
+  type Who,
+} from "./helpers/learner-world.ts";
+
+// Needs the local seeded database and the dev server wired by playwright.config.ts; not runnable against a deployed BASE_URL.
+test.skip(!!process.env.BASE_URL, "learner e2e seeds the local database");
+
+test.beforeAll(async () => {
+  await seedLearnerWorld();
+});
+test.beforeEach(async () => {
+  await resetProgress();
+  await clearAuthLimits();
+});
+test.afterAll(async () => {
+  await closeWorld();
+});
+
+async function signedIn(page: Page, who: Who, cookieSlug?: string) {
+  await page.context().addCookies([await issueSession(who, cookieSlug)]);
+}
+
+async function axeBoth(page: Page, label: string) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expectNoA11yViolations(page, { label: `${label} desktop` });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expectNoA11yViolations(page, { label: `${label} 360px` });
+}
+
+// Denied learner pages stream through the route's loading.tsx boundary, so the HTTP status is already 200 when the
+// guard answers notFound() (see T-157 Findings). What the visitor gets is the framework not-found page, which is what
+// we assert, in addition to accepting a real 403/404 status should the pages ever stop streaming.
+async function expectDenied(page: Page, path: string, hidden: string[] = []) {
+  const res = await page.goto(path);
+  const status = res?.status() ?? 0;
+  if (![403, 404].includes(status)) {
+    await expect(page.getByText("This page could not be found.")).toBeVisible();
+  }
+  const html = await page.content();
+  for (const h of hidden) expect(html, `${path} leaks ${h}`).not.toContain(h);
+}
+
+const A = `/t/${SLUG.alpha}`;
+const PAIR = `${A}/paths/dev/ml-dev`;
+
+// The confirm page (ConfirmSignIn) cannot be driven in the dev server: React strict mode runs its effect twice and the
+// first run strips the token from the URL, so the page always shows "This link does not work" under `next dev`
+// (reported in T-157 Findings). The redemption itself is the real POST route the page calls, exercised here.
+test("member signs in with the emailed-link token, lands on home, token is single use, signs out", async ({
+  page,
+  baseURL,
+}) => {
+  const token = await issueLoginToken("ada");
+  const redeem = (t: string) =>
+    page.request.post(`${A}/auth/verify`, { data: { token: t }, headers: { origin: baseURL! } });
+  const ok = await redeem(token);
+  expect(ok.status()).toBe(200);
+  expect(await ok.text()).not.toContain("ada");
+  const cookie = (await page.context().cookies()).find((c) => c.name === `laf-${SLUG.alpha}`);
+  expect(cookie?.httpOnly).toBe(true);
+
+  await page.goto(A);
+  await expect(page.getByRole("heading", { level: 1, name: "Your learning paths" })).toBeVisible();
+
+  expect((await redeem(token)).status()).toBe(400); // single use
+  expect((await redeem("x".repeat(43))).status()).toBe(400); // unknown token
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(new RegExp(`${A}/login$`));
+  await page.goto(A);
+  await expect(page).toHaveURL(new RegExp(`${A}/login$`));
+});
+
+test("home lists assigned paths with own progress, no admin link, axe clean", async ({ page }) => {
+  await signedIn(page, "ada");
+  await page.goto(A);
+  await expect(page.getByRole("heading", { level: 1, name: "Your learning paths" })).toBeVisible();
+  await expect(page.getByText(`at ${ORG.alpha}`)).toBeVisible();
+  const cards = page.getByRole("listitem").filter({ hasText: "topics done" });
+  await expect(cards).toHaveCount(2);
+  await expect(cards.filter({ hasText: "Developer to ML developer" })).toContainText(
+    "1 of 3 topics done",
+  );
+  await expect(cards.filter({ hasText: "Developer two to ML developer" })).toContainText(
+    "0 of 2 topics done",
+  );
+  await expect(page.getByRole("link", { name: "Admin" })).toHaveCount(0);
+  await expect(page.getByText(ORG.bravo)).toHaveCount(0);
+  await axeBoth(page, "home");
+});
+
+test("path detail: mark done and undo persist across reload, axe clean", async ({ page }) => {
+  await signedIn(page, "ada");
+  await page.goto(A);
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: "Developer to ML developer" })
+    .getByRole("link", { name: "Open path" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`${PAIR}$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Developer to ML developer");
+  const count = page.getByTestId("path-count");
+  await expect(count).toHaveText("1 of 3 done");
+
+  const put = () => page.waitForResponse((r) => r.request().method() === "PUT" && r.ok());
+  const saved = put();
+  await page.getByRole("button", { name: "Stats: mark done" }).click();
+  await saved;
+  await expect(count).toHaveText("2 of 3 done");
+  await expect(page.getByRole("button", { name: "Stats: mark not done" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.reload();
+  await expect(count).toHaveText("2 of 3 done");
+  expect((await dbProgress("ada")).map((r) => `${r.topic_id}:${r.state}`)).toEqual([
+    "algebra:done",
+    "stats:done",
+  ]);
+
+  const undone = put();
+  await page.getByRole("button", { name: "Stats: mark not done" }).click();
+  await undone;
+  await expect(count).toHaveText("1 of 3 done");
+  await page.reload();
+  await expect(count).toHaveText("1 of 3 done");
+  await expect(page.getByRole("button", { name: "Stats: mark done" })).toBeVisible();
+
+  // Home reflects the persisted count.
+  await page.goto(A);
+  await expect(page.getByText("1 of 3 topics done")).toBeVisible();
+  await page.goto(PAIR);
+  await axeBoth(page, "path detail");
+});
+
+test("an unassigned pair, an unknown pair and a malformed pair are 404", async ({ page }) => {
+  await signedIn(page, "ada");
+  for (const path of [
+    `${A}/paths/dev/dev2`, // both exist in the catalog, never assigned to Alpha
+    `${A}/paths/ml-dev/dev`,
+    `${A}/paths/nope/ml-dev`,
+    `${A}/paths/dev/ml-dev%3Bdrop`,
+  ]) {
+    await expectDenied(page, path);
+  }
+});
+
+test("paused member sees the static paused page with no tenant data, axe clean", async ({
+  page,
+}) => {
+  await signedIn(page, "pia");
+  for (const path of [A, PAIR]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "Your access is paused" })).toBeVisible();
+    await expect(page.getByText("Contact your company admin to restore it.")).toBeVisible();
+    await expect(page.getByText("Developer")).toHaveCount(0);
+  }
+  await page.goto(A);
+  await axeBoth(page, "paused");
+});
+
+test("a member of a tenant with no assignments sees the empty state, axe clean", async ({
+  page,
+}) => {
+  await signedIn(page, "eve");
+  await page.goto(`/t/${SLUG.empty}`);
+  await expect(page.getByText("Your company has not assigned a path yet")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "topics done" })).toHaveCount(0);
+  await axeBoth(page, "empty");
+});
+
+test("admin link appears for admins only and leads to the admin view", async ({ page }) => {
+  await signedIn(page, "adminA");
+  await page.goto(A);
+  const link = page.getByRole("link", { name: "Admin" });
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(new RegExp(`${A}/admin$`));
+
+  const learner = await page.context().browser()!.newContext();
+  const p2 = await learner.newPage();
+  await learner.addCookies([await issueSession("ada")]);
+  await p2.goto(`${new URL(page.url()).origin}${PAIR}`);
+  await expect(p2.getByRole("link", { name: "Admin" })).toHaveCount(0);
+  await expectDenied(p2, `${new URL(page.url()).origin}${A}/admin/members`, [
+    "e2e-admin-a",
+    "e2e-pia",
+  ]);
+  await learner.close();
+});
+
+test("tenant B session cannot read or write tenant A through pages or the progress API", async ({
+  page,
+  baseURL,
+}) => {
+  // Bob's real session token, presented under Alpha's cookie name: the strongest cross-tenant attempt a browser can make.
+  await signedIn(page, "bob", SLUG.alpha);
+  for (const path of [A, PAIR, `${A}/paths/dev2/ml-dev`]) {
+    await expectDenied(page, path, ["Developer to ML developer", "algebra", "Stats"]);
+  }
+  const get = await page.request.get(`${A}/api/progress`);
+  expect([401, 403, 404]).toContain(get.status());
+  expect(await get.text()).not.toContain("algebra");
+  const put = await page.request.put(`${A}/api/progress/algebra`, {
+    data: { state: "done" },
+    headers: { origin: baseURL! },
+  });
+  expect([401, 403, 404]).toContain(put.status());
+  expect((await dbProgress("bob")).map((r) => r.topic_id)).toEqual(["stats"]);
+  expect((await dbProgress("ada")).map((r) => r.topic_id)).toEqual(["algebra"]);
+
+  // Bob's own tenant works and shows only Bravo's data.
+  await page.context().clearCookies();
+  await signedIn(page, "bob");
+  await page.goto(`/t/${SLUG.bravo}`);
+  await expect(page.getByText(`at ${ORG.bravo}`)).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "topics done" })).toHaveCount(1);
+  await expect(page.getByText("Developer two to ML developer")).toBeVisible();
+  expect(await page.content()).not.toContain(ORG.alpha);
+  // Alpha's first pair is not assigned to Bravo.
+  await expectDenied(page, `/t/${SLUG.bravo}/paths/dev/ml-dev`, ["Developer to ML developer"]);
+});
+
+test("no session on a learner page redirects to that tenant's login", async ({ page }) => {
+  await page.goto(A);
+  await expect(page).toHaveURL(new RegExp(`${A}/login$`));
+  await page.goto(PAIR);
+  await expect(page).toHaveURL(new RegExp(`${A}/login$`));
+});
+
+// KNOWN GAP (T-157 Findings): app/t/[slug]/layout.tsx renders the tenant's public branding (company name) for any
+// visitor of the slug before the guard runs, so a tenant B session sees tenant A's company name on A's URLs. No path,
+// progress or member data is exposed. test.fail() keeps CI green while the gap exists and turns red the moment it is
+// fixed, so the marker must then be removed.
+test("tenant B session does not see tenant A's company name on A's pages", async ({ page }) => {
+  test.fail();
+  await signedIn(page, "bob", SLUG.alpha);
+  await expectDenied(page, A, [ORG.alpha]);
+});
