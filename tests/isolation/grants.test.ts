@@ -45,23 +45,26 @@ describe.skipIf(!AVAILABLE)("runtime grants match the registry", () => {
     });
   }
 
-  it("resources: UPDATE is limited to status and last_checked_at", async () => {
-    const cols = await rt.query<{ attname: string; ok: boolean }>(
-      `select a.attname, has_column_privilege(current_user, a.attrelid, a.attnum, 'UPDATE') as ok
-       from pg_attribute a where a.attrelid = 'public.resources'::regclass and a.attnum > 0 and not a.attisdropped`,
-    );
-    const allowed = TABLE_REGISTRY.resources!.runtimeColumns!.update;
-    expect(allowed).toEqual(["status", "last_checked_at"]);
-    for (const c of cols.rows) expect(c.ok, c.attname).toBe(allowed.includes(c.attname));
-    expect(cols.rows.filter((c) => c.ok).length).toBe(allowed.length);
-  });
+  for (const [table, entry] of Object.entries(TABLE_REGISTRY).filter(([, e]) => e.runtimeColumns)) {
+    it(`${table}: UPDATE is limited to [${entry.runtimeColumns!.update.join(", ")}]`, async () => {
+      const cols = await rt.query<{ attname: string; ok: boolean }>(
+        `select a.attname, has_column_privilege(current_user, a.attrelid, a.attnum, 'UPDATE') as ok
+         from pg_attribute a where a.attrelid = $1::regclass and a.attnum > 0 and not a.attisdropped`,
+        [`public.${q(table)}`],
+      );
+      const allowed = entry.runtimeColumns!.update;
+      for (const c of cols.rows) expect(c.ok, c.attname).toBe(allowed.includes(c.attname));
+      expect(cols.rows.filter((c) => c.ok).length).toBe(allowed.length);
+    });
+  }
 
-  it("no table has runtimeColumns except resources (so the check above covers every column grant)", () => {
+  it("only resources and organisations have runtimeColumns (so the checks above cover every column grant)", () => {
     expect(
       Object.entries(TABLE_REGISTRY)
         .filter(([, e]) => e.runtimeColumns)
-        .map(([n]) => n),
-    ).toEqual(["resources"]);
+        .map(([n]) => n)
+        .sort(),
+    ).toEqual(["organisations", "resources"]);
   });
 });
 

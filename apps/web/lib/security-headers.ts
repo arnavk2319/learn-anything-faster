@@ -32,7 +32,10 @@ export type HeaderEnv = {
 // script-src and frame-src; connect-src needs just 'self', so it is not widened.
 const TURNSTILE = "https://challenges.cloudflare.com";
 
-export function buildCsp(env: HeaderEnv): string {
+/** T-152: tenant logos are admin-chosen https URLs, so /t pages (only) allow https images. Host rules are in lib/tenant/logo-url.ts. */
+export type CspScope = "default" | "tenant";
+
+export function buildCsp(env: HeaderEnv, scope: CspScope = "default"): string {
   const sentry = [
     ...new Set((env.sentryDsns ?? []).map(dsnOrigin).filter((x): x is string => x !== null)),
   ];
@@ -40,7 +43,7 @@ export function buildCsp(env: HeaderEnv): string {
     "default-src": ["'self'"],
     "script-src": ["'self'", "'unsafe-inline'", TURNSTILE, ...(env.dev ? ["'unsafe-eval'"] : [])],
     "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:"],
+    "img-src": ["'self'", "data:", "blob:", ...(scope === "tenant" ? ["https:"] : [])],
     "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", ...sentry, ...(env.dev ? ["ws:", "wss:"] : [])],
     "worker-src": ["'self'", "blob:"],
@@ -83,9 +86,9 @@ export const PERMISSIONS_POLICY = [
   "clipboard-write=(self)",
 ].join(", ");
 
-export function securityHeaders(env: HeaderEnv) {
+export function securityHeaders(env: HeaderEnv, scope: CspScope = "default") {
   return [
-    { key: "Content-Security-Policy", value: buildCsp(env) },
+    { key: "Content-Security-Policy", value: buildCsp(env, scope) },
     { key: "X-Content-Type-Options", value: "nosniff" },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

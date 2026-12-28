@@ -1,6 +1,7 @@
 import { tenantResource, withAuthzPage } from "@/lib/authz";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { InviteMembers } from "@/components/admin/InviteMembers";
+import { MemberActions } from "@/components/admin/MemberActions";
 import { listMembers } from "@/lib/identity/members-list";
 
 export const metadata = { title: "Members", robots: { index: false, follow: false } };
@@ -10,7 +11,7 @@ const ROLE = { learner: "Learner", tenant_admin: "Admin" } as const;
 const STATUS = { invited: "Invited", active: "Active", deactivated: "Deactivated" } as const;
 
 // Non-admins get the same not-found page as an unknown tenant (guard design: denial reveals nothing).
-export default withAuthzPage("members.read", tenantResource, async ({ tx, params }) => {
+export default withAuthzPage("members.read", tenantResource, async ({ tx, params, session }) => {
   const members = await listMembers(tx);
   return (
     <main className="flex flex-1 flex-col gap-6 px-4 pt-8 pb-12 md:px-16 md:pt-14">
@@ -34,8 +35,11 @@ export default withAuthzPage("members.read", tenantResource, async ({ tx, params
                 <th scope="col" className="py-2 pr-4 font-medium">
                   Role
                 </th>
-                <th scope="col" className="py-2 font-medium">
+                <th scope="col" className="py-2 pr-4 font-medium">
                   Status
+                </th>
+                <th scope="col" className="py-2 font-medium">
+                  <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
@@ -44,7 +48,17 @@ export default withAuthzPage("members.read", tenantResource, async ({ tx, params
                 <tr key={m.id} className="border-b border-border">
                   <td className="py-2 pr-4">{m.email}</td>
                   <td className="py-2 pr-4">{ROLE[m.role]}</td>
-                  <td className="py-2">{STATUS[m.status]}</td>
+                  <td className="py-2 pr-4">{STATUS[m.status]}</td>
+                  <td className="py-2">
+                    {m.id === session.membershipId ? null : (
+                      <MemberActions
+                        slug={params.slug}
+                        id={m.id}
+                        email={m.email}
+                        status={m.status}
+                      />
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

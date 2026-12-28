@@ -1,0 +1,7 @@
+/* T-152: tenant accent. --tenant-accent is set inline on .tenant-theme only after server-side validation (six-digit
+   lowercase hex, contrast 4.5:1 on white). Light mode only: dark mode ignores it in v1. Kept beside the layout so the
+   human-owned design/theme.css copy and app/globals.css stay identical; fold into both when the human applies it. */
+:root:not(.dark) .tenant-theme[data-accent] {
+  --primary: var(--tenant-accent);
+  --primary-hover: color-mix(in srgb, var(--tenant-accent) 88%, black);
+}
