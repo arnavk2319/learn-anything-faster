@@ -3,11 +3,12 @@ import type { CSSProperties, ReactNode } from "react";
 import "./tenant-theme.css";
 import { SiteFooter } from "@/components/brand/SiteFooter";
 import { SiteHeader } from "@/components/brand/SiteHeader";
-import { TenantLogo } from "@/components/tenant/TenantLogo";
 import { b2bEnabled } from "@/lib/b2b/flag";
 import { getBranding, type TenantBranding } from "@/lib/tenant/branding";
 import { parseSlugFromPath, resolveTenant } from "@/lib/tenant/resolve";
 
+// T-158: no company name or logo here; the layout runs before any guard. Public routes and guarded pages render
+// TenantBar themselves.
 // Same shell as the teams pages, no loading.tsx: a streamed boundary would commit a 200 before the
 // B2B_ENABLED / unknown-tenant 404 can fire. Branding failures fall back to the default theme, never an error.
 // T-154: the flag and unknown-tenant 404 are decided here, before any child loading.tsx boundary streams a 200.
@@ -41,16 +42,6 @@ export default async function TenantLayout({
   return (
     <>
       <SiteHeader />
-      {branding ? (
-        <div className="flex items-center gap-3 border-b border-border px-4 py-2 md:px-16">
-          <TenantLogo logoUrl={branding.logoUrl} orgName={branding.name} />
-          {branding.logoUrl ? (
-            <span className="text-[length:var(--text-small)] text-muted-foreground">
-              {branding.name}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
       <div
         className="tenant-theme flex flex-1 flex-col"
         data-accent={accent ? "custom" : undefined}

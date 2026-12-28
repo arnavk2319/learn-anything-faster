@@ -27,7 +27,7 @@ const POLICY: Record<string, Policy> = {
   "api/progress/[topicId]/route.ts": api("progress.update"),
   "api/progress/import/route.ts": api("progress.update"),
   // Admin pages and APIs
-  "admin/page.tsx": page("branding.read"),
+  "admin/page.tsx": page("branding.update"),
   "admin/members/page.tsx": page("members.read"),
   "admin/paths/page.tsx": page("paths.assign"),
   "api/branding/route.ts": api("branding.update"),
