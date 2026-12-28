@@ -200,6 +200,14 @@ export function createGuard(deps: GuardDeps = {}) {
     action: Action,
     resolve: Resolver<P>,
     Page: (c: AuthzCtx<P>) => Promise<unknown> | unknown,
+    opts: {
+      /**
+       * T-154: runs after the flag and tenant checks but BEFORE the session is read, so a page can answer a state the
+       * session provider would erase (a deactivated member). A non-undefined result is rendered as is; it must carry
+       * no tenant data. Anything thrown is not caught here.
+       */
+      before?: (c: { slug: string; tenantId: TenantId; cookieHeader: string }) => Promise<unknown>;
+    } = {},
   ): (props: {
     params: Promise<P>;
     searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -212,6 +220,17 @@ export function createGuard(deps: GuardDeps = {}) {
       const slug = parseSlugFromPath(`/t/${p.slug}`);
       if (!slug) return notFound();
       const req = await syntheticRequest(slug);
+      if (opts.before && (!deps.enabled || deps.enabled())) {
+        const t = await resolveTenant(slug, lookup);
+        if (t.ok) {
+          const early = await opts.before({
+            slug,
+            tenantId: t.tenantId,
+            cookieHeader: req.headers.get("cookie") ?? "",
+          });
+          if (early !== undefined) return early;
+        }
+      }
       // Pages read the cookie like a GET: use a GET request so the origin check does not apply.
       // Search params (T-148 paging and sort) reach the page as `c.req.url`'s query; they are untrusted input.
       const url = new URL(req.url);

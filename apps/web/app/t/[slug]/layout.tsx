@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import type { CSSProperties, ReactNode } from "react";
 import "./tenant-theme.css";
 import { SiteFooter } from "@/components/brand/SiteFooter";
@@ -9,13 +10,20 @@ import { parseSlugFromPath, resolveTenant } from "@/lib/tenant/resolve";
 
 // Same shell as the teams pages, no loading.tsx: a streamed boundary would commit a 200 before the
 // B2B_ENABLED / unknown-tenant 404 can fire. Branding failures fall back to the default theme, never an error.
+// T-154: the flag and unknown-tenant 404 are decided here, before any child loading.tsx boundary streams a 200.
 async function loadBranding(rawSlug: string): Promise<TenantBranding | null> {
-  if (!b2bEnabled()) return null;
+  if (!b2bEnabled()) notFound();
+  const slug = parseSlugFromPath(`/t/${encodeURIComponent(rawSlug)}`);
+  if (!slug) notFound();
+  let tenantId: Awaited<ReturnType<typeof resolveTenant>>;
   try {
-    const slug = parseSlugFromPath(`/t/${encodeURIComponent(rawSlug)}`);
-    if (!slug) return null;
-    const r = await resolveTenant(slug);
-    return r.ok ? await getBranding(r.tenantId) : null;
+    tenantId = await resolveTenant(slug);
+  } catch {
+    return null;
+  }
+  if (!tenantId.ok) notFound();
+  try {
+    return await getBranding(tenantId.tenantId);
   } catch {
     return null;
   }
