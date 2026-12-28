@@ -48,7 +48,7 @@ test("validation errors show, then keyboard-only completion shows success", asyn
   await page.keyboard.press("Tab");
   await page.keyboard.type("Acme");
   await page.keyboard.press("Tab");
-  await page.keyboard.press("ArrowDown"); // first option after the placeholder is "Other" when no live moves
+  await page.keyboard.type("Other"); // type-ahead picks "Other"; ArrowDown opens the popup instead on macOS Chromium
   await page.keyboard.press("Tab"); // note
   await page.keyboard.press("Tab"); // honeypot is skipped, lands on the button
   await expect(page.getByRole("button", { name: "Request a pilot" })).toBeFocused();
@@ -61,11 +61,11 @@ test("rate-limited and error states", async ({ page }) => {
   await stub(page, 429, { error: "rate_limited" });
   await fill(page);
   await page.getByRole("button", { name: "Request a pilot" }).click();
-  await expect(page.getByRole("alert")).toContainText("Too many requests");
+  await expect(page.getByRole("form", { name: "Request a pilot" }).getByRole("alert")).toContainText("Too many requests");
   await page.unroute("**/api/pilot-request");
   await stub(page, 503, { error: "unavailable" });
   await page.getByRole("button", { name: "Request a pilot" }).click();
-  await expect(page.getByRole("alert")).toContainText("Something went wrong");
+  await expect(page.getByRole("form", { name: "Request a pilot" }).getByRole("alert")).toContainText("Something went wrong");
 });
 
 test("footer links to for-teams", async ({ page }) => {
