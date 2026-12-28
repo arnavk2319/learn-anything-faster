@@ -2,21 +2,25 @@
 // Own progress only: no member names or emails reach this component.
 import Link from "next/link";
 import type { PathDetail as PathDetailData } from "@/lib/learner/path-detail";
+import { LearnerNav } from "./LearnerNav";
 import { PathTopics } from "./PathTopics";
 
 export function PathDetail({
   slug,
+  isAdmin,
   from,
   to,
   detail,
 }: {
   slug: string;
+  isAdmin: boolean;
   from: string;
   to: string;
   detail: PathDetailData;
 }) {
   return (
-    <main className="flex flex-1 flex-col gap-6 px-4 pt-8 pb-12 md:px-16 md:pt-14">
+    <main className="flex flex-1 flex-col gap-6 px-4 pt-4 pb-12 md:px-16 md:pt-6">
+      <LearnerNav slug={slug} isAdmin={isAdmin} current="path" />
       <header className="flex flex-col gap-2">
         <Link
           href={`/t/${slug}`}

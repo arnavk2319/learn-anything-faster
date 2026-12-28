@@ -17,7 +17,15 @@ export default withAuthzPage(
   async ({ tx, params, session }) => {
     const detail = await loadPathDetail(tx, session.membershipId, params.from, params.to);
     if (!detail) notFound();
-    return <PathDetail slug={params.slug} from={params.from} to={params.to} detail={detail} />;
+    return (
+      <PathDetail
+        slug={params.slug}
+        isAdmin={session.role === "tenant_admin"}
+        from={params.from}
+        to={params.to}
+        detail={detail}
+      />
+    );
   },
   {
     before: async ({ slug, tenantId, cookieHeader }) =>
