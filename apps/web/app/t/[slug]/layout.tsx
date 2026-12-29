@@ -41,7 +41,7 @@ export default async function TenantLayout({
   const accent = branding?.accentColor ?? null;
   return (
     <>
-      <SiteHeader />
+      <SiteHeader hideNav />
       <div
         className="tenant-theme flex flex-1 flex-col"
         data-accent={accent ? "custom" : undefined}
@@ -49,7 +49,7 @@ export default async function TenantLayout({
       >
         {children}
       </div>
-      <SiteFooter />
+      <SiteFooter hideTeamsLink />
     </>
   );
 }

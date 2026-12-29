@@ -15,9 +15,12 @@ export const NAV_ITEMS: NavItem[] = [
 export function SiteHeader({
   compact = false,
   dense = false,
+  hideNav = false,
 }: {
   compact?: boolean;
   dense?: boolean;
+  /** Company pages (T-162): keep the logo and the banner landmark, drop the public marketing links. */
+  hideNav?: boolean;
 }) {
   return (
     <header
@@ -32,7 +35,7 @@ export function SiteHeader({
       >
         <Logo />
       </Link>
-      <NavLinks items={NAV_ITEMS} />
+      {hideNav ? null : <NavLinks items={NAV_ITEMS} />}
     </header>
   );
 }
