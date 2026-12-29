@@ -48,12 +48,13 @@ async function expectDenied(page: Page, path: string, hidden: string[] = []) {
   const res = await page.goto(path);
   const status = res?.status() ?? 0;
   if (![403, 404].includes(status)) {
-    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: NOT_FOUND })).toBeVisible();
   }
   const html = await page.content();
   for (const h of hidden) expect(html, `${path} leaks ${h}`).not.toContain(h);
 }
 
+const NOT_FOUND = "We can't find that page"; // T-163 branded not-found heading
 const A = `/t/${SLUG.alpha}`;
 const PAIR = `${A}/paths/dev/ml-dev`;
 
@@ -254,7 +255,7 @@ test("denied learner pages show the not-found UI, no tenant strings, noindex", a
   await signedIn(page, "bob", SLUG.alpha);
   for (const path of [A, PAIR, `${A}/admin`, `${A}/admin/members`]) {
     await page.goto(path);
-    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: NOT_FOUND })).toBeVisible();
     const html = await page.content();
     for (const h of [ORG.alpha, ORG.bravo, "e2e-admin-a", "e2e-pia", "Developer"]) {
       expect(html, `${path} leaks ${h}`).not.toContain(h);
@@ -356,4 +357,95 @@ test("admin settings swatch is striped with no accent and members table scroll r
   await axeBoth(page, "members");
   await page.goto(`${A}/admin`);
   await axeBoth(page, "settings");
+});
+
+// T-163 -----------------------------------------------------------------------------------------------------------
+
+const BANNED = /permission|assignment|assigned|deactivated/i;
+
+async function snapshot(page: Page, path: string) {
+  const res = await page.goto(path);
+  const headers = { ...(res?.headers() ?? {}) };
+  for (const h of [
+    "date",
+    "etag",
+    "content-length",
+    "set-cookie",
+    "x-request-id",
+    "server-timing",
+    "x-nextjs-cache",
+  ]) {
+    delete headers[h];
+  }
+  return {
+    status: res?.status() ?? 0,
+    headers,
+    title: await page.title(),
+    robots: await page
+      .locator('meta[name="robots"]')
+      .evaluateAll((els) => els.map((e) => e.getAttribute("content"))),
+    text: await page.locator("body").innerText(),
+  };
+}
+
+test("public not-found is branded, linked, copy-clean, axe clean, no horizontal scroll", async ({
+  page,
+}) => {
+  await page.goto("/no-such-page");
+  await expect(page.getByRole("heading", { name: NOT_FOUND })).toBeVisible();
+  await expect(page.getByText("This page could not be found")).toHaveCount(0);
+  await expect(page.getByRole("banner").getByRole("link").first()).toBeVisible(); // logo
+  await expect(
+    page.getByRole("link", { name: "Browse roadmaps", exact: true }).last(),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Learn", exact: true }).last()).toBeVisible();
+  expect(await page.locator("body").innerText()).not.toMatch(BANNED);
+  expect(await page.locator("body").innerText()).not.toContain("no-such-page");
+  await axeBoth(page, "public not-found");
+  expect(await page.locator("html").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
+});
+
+test("company not-found is branded with the company header, no public nav, one link home", async ({
+  page,
+}) => {
+  await signedIn(page, "ada");
+  await page.goto(`${A}/paths/dev/dev2`);
+  await expect(page.getByRole("heading", { name: NOT_FOUND })).toBeVisible();
+  await expect(page.getByText("This page could not be found")).toHaveCount(0);
+  await expectCompanyChrome(page, "company not-found");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link")).toHaveCount(1);
+  await expect(main.getByRole("link")).toHaveAttribute("href", A);
+  const text = await page.locator("body").innerText();
+  expect(text).not.toMatch(BANNED);
+  expect(text).not.toContain("dev2");
+  await axeBoth(page, "company not-found");
+  expect(await page.locator("html").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
+});
+
+test("a denied object and a nonexistent object render identical not-found pages, status and headers", async ({
+  page,
+}) => {
+  await signedIn(page, "ada");
+  const denied = await snapshot(page, `${A}/paths/dev/dev2`); // exists in the catalog, never assigned to Alpha
+  const missing = await snapshot(page, `${A}/paths/zzz/yyy`);
+  expect(denied.text).toContain(NOT_FOUND);
+  expect(denied.robots.join(",")).toContain("noindex");
+  expect(denied).toEqual(missing);
+  for (const t of [denied.text, missing.text]) {
+    expect(t).not.toMatch(BANNED);
+    expect(t).not.toContain("dev2");
+  }
+});
+
+test("an unknown company slug renders the root page, no company name, same as an unknown public URL", async ({
+  page,
+}) => {
+  const plain = await snapshot(page, "/no-such-page");
+  const unknownCo = await snapshot(page, "/t/no-such-co/paths/dev/ml-dev");
+  expect(unknownCo.text).toContain(NOT_FOUND);
+  expect(unknownCo.text).not.toContain("no-such-co");
+  for (const name of Object.values(ORG)) expect(unknownCo.text).not.toContain(name);
+  expect(unknownCo.text).toBe(plain.text);
+  expect(unknownCo.robots.join(",")).toContain("noindex");
 });
