@@ -551,3 +551,61 @@ test("an unknown company slug shows no company name, even for a member of A", as
   expect(await page.locator("body").innerText()).not.toContain(ORG.alpha);
   expect(unknownCo.robots.join(",")).toContain("noindex");
 });
+
+// T-165 -----------------------------------------------------------------------------------------------------------
+// The name line is reserved from first paint, so the heading does not move when a member's name arrives, and a
+// non-member's page has the same layout and the same empty aria-hidden placeholder.
+const headingTop = (page: Page) =>
+  page.getByRole("heading", { name: NOT_FOUND }).evaluate((el) => el.getBoundingClientRect().top);
+const placeholder = (page: Page) =>
+  page
+    .getByRole("heading", { name: NOT_FOUND })
+    .evaluate((el) => el.previousElementSibling?.outerHTML ?? "none");
+
+// Holds the name lookup (a server action POST) until released, to measure before the name appears.
+async function holdNameLookup(page: Page) {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((r) => (release = r));
+  await page.route(`**${A}/**`, async (route) => {
+    if (route.request().method() === "POST" && route.request().headers()["next-action"]) await gate;
+    await route.continue();
+  });
+  return release;
+}
+
+for (const width of [1280, 375]) {
+  test(`company not-found name line is reserved: no shift for a member, same layout and markup for a non-member at ${width}px`, async ({
+    page,
+    browser,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await signedIn(page, "ada");
+    const release = await holdNameLookup(page);
+    await page.goto(MISSING);
+    await expect(page.getByRole("heading", { name: NOT_FOUND })).toBeVisible();
+    const before = await headingTop(page);
+    const memberPre = await placeholder(page);
+    expect(memberPre).toContain('aria-hidden="true"');
+    release();
+    await expect(page.getByText(ORG.alpha, { exact: true })).toBeVisible();
+    const after = await headingTop(page);
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+
+    // signed-out visitors are redirected to sign-in before the not-found page (see T-164), so replayed cookies are used.
+    for (const who of ["tenant B"] as const) {
+      const ctx = await browser.newContext({ viewport: { width, height: 800 } });
+      const other = await ctx.newPage();
+      if (who === "tenant B") await signedIn(other, "bob", SLUG.alpha);
+      await other.goto(MISSING);
+      await expect(other.getByRole("heading", { name: NOT_FOUND })).toBeVisible();
+      await other.waitForTimeout(800);
+      expect(Math.abs((await headingTop(other)) - after), who).toBeLessThanOrEqual(1);
+      expect(await placeholder(other), who).toBe(memberPre);
+      const html = await other.content();
+      expect(html, who).not.toContain(ORG.alpha);
+      await ctx.close();
+    }
+    const dir = "/private/tmp/claude-501/s/032271455266/scratchpad/ui-review-165";
+    await page.screenshot({ path: `${dir}/member-${width}.png` });
+  });
+}
