@@ -277,3 +277,83 @@ test("confirm page shows Continue (not the error) for a valid fragment, even in 
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page).toHaveURL(new RegExp(`${A}$`));
 });
+
+// T-162: company pages carry no public marketing navigation and no footer "For teams" link, but keep the logo link and
+// the header, main and footer landmarks. The public site is unchanged.
+const NAV_NAMES = ["Browse roadmaps", "Learn", "See an example"];
+async function expectCompanyChrome(page: Page, label: string) {
+  for (const n of NAV_NAMES) {
+    await expect(page.getByRole("link", { name: n, exact: true }), `${label}: ${n}`).toHaveCount(0);
+  }
+  await expect(page.getByRole("link", { name: "For teams" }), `${label}: For teams`).toHaveCount(0);
+  await expect(page.getByRole("banner").first(), `${label}: banner`).toBeVisible();
+  await expect(page.getByRole("link", { name: /learn anything faster/i }).first()).toBeVisible();
+  await expect(page.getByRole("main"), `${label}: main`).toHaveCount(1);
+  await expect(page.getByRole("contentinfo"), `${label}: footer`).toHaveCount(1);
+}
+
+test("company pages hide the public nav and For teams link, keep logo and landmarks", async ({
+  page,
+}) => {
+  const token = await issueLoginToken("ada");
+  for (const path of [`${A}/login`, `${A}/login/verify#t=${token}`, `${A}/invite`]) {
+    await page.goto(path);
+    await expectCompanyChrome(page, path);
+  }
+  await page.goto(`${A}/login`);
+  await expect(page.getByText(ORG.alpha, { exact: true })).toBeVisible(); // company name line
+
+  await signedIn(page, "ada");
+  for (const path of [A, PAIR]) {
+    await page.goto(path);
+    await expect(page.getByRole("main")).toBeVisible();
+    await expectCompanyChrome(page, path);
+  }
+
+  await page.context().clearCookies();
+  await signedIn(page, "pia");
+  await page.goto(A);
+  await expect(page.getByRole("heading", { name: "Your access is paused" })).toBeVisible();
+  await expectCompanyChrome(page, "paused");
+
+  await page.context().clearCookies();
+  await signedIn(page, "adminA");
+  for (const path of [`${A}/admin`, `${A}/admin/members`, `${A}/admin/paths`]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectCompanyChrome(page, path);
+  }
+});
+
+test("public pages keep the nav links and the footer For teams link", async ({ page }) => {
+  for (const path of ["/", "/for-teams"]) {
+    await page.goto(path);
+    for (const n of NAV_NAMES) {
+      await expect(
+        page.getByRole("link", { name: n, exact: true }).first(),
+        `${path}: ${n}`,
+      ).toBeVisible();
+    }
+    await expect(page.getByRole("link", { name: "For teams" }).first()).toBeVisible();
+  }
+});
+
+test("admin settings swatch is striped with no accent and members table scroll region is labelled, axe clean", async ({
+  page,
+}) => {
+  await signedIn(page, "adminA");
+  await page.goto(`${A}/admin`);
+  const swatch = page.getByTestId("accent-swatch");
+  await expect(swatch).toHaveAttribute("data-state", /empty|set/);
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expectNoA11yViolations(page, { label: "settings 375" });
+  await page.goto(`${A}/admin/members`);
+  const region = page.getByRole("region", { name: "Members table" });
+  await expect(region).toHaveAttribute("tabindex", "0");
+  expect(await page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")).toBe(
+    true,
+  );
+  await axeBoth(page, "members");
+  await page.goto(`${A}/admin`);
+  await axeBoth(page, "settings");
+});

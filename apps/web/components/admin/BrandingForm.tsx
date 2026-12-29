@@ -138,23 +138,24 @@ export function BrandingForm({
             aria-describedby={accentError ? "brand-accent-error" : undefined}
             className={`${inputClass} w-40`}
           />
-          <input
-            type="color"
-            aria-label="Pick accent colour"
-            value={accentValid ? accentNorm : undefined}
-            onChange={(e) => {
-              setAccent(e.target.value);
-              setStatus("idle");
-            }}
-            className="h-(--hit-min) w-(--hit-min) rounded-md border border-input bg-card p-1"
-          />
-          {accentValid ? (
-            <span
-              aria-hidden="true"
-              className="size-8 rounded-md border border-border"
-              style={{ backgroundColor: accentNorm }}
+          <span
+            data-testid="accent-swatch"
+            data-state={accentValid ? "set" : "empty"}
+            className={`relative inline-flex h-(--hit-min) w-(--hit-min) rounded-md border border-input ${accentValid ? "bg-card" : "bg-[repeating-linear-gradient(135deg,var(--border)_0_4px,var(--card)_4px_8px)]"}`}
+          >
+            {/* A native colour input cannot be empty and paints black, so with no accent it stays clickable but invisible
+                over the striped empty state. */}
+            <input
+              type="color"
+              aria-label="Pick accent colour"
+              value={accentValid ? accentNorm : "#000000"}
+              onChange={(e) => {
+                setAccent(e.target.value);
+                setStatus("idle");
+              }}
+              className={`absolute inset-0 h-full w-full cursor-pointer rounded-md p-1 ${accentValid ? "" : "opacity-0"}`}
             />
-          ) : null}
+          </span>
         </div>
       </FormField>
       {ratio !== null && !lowContrast ? (

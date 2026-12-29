@@ -16,6 +16,11 @@ export const metadata = { title: "Members", robots: { index: false, follow: fals
 export const dynamic = "force-dynamic";
 
 const ROLE = { learner: "Learner", tenant_admin: "Admin" } as const;
+// T-162: edge fades that show only while content is hidden past that edge (cover gradients scroll with the content,
+// shadow gradients stay put), so a clipped column never looks like the end of the table. Theme tokens only.
+const SCROLL_CUE =
+  "bg-no-repeat [background-attachment:local,local,scroll,scroll] [background-image:linear-gradient(to_right,var(--background)_30%,transparent),linear-gradient(to_left,var(--background)_30%,transparent),linear-gradient(to_right,var(--muted-foreground),transparent),linear-gradient(to_left,var(--muted-foreground),transparent)] [background-position:left_center,right_center,left_center,right_center] [background-size:2.5rem_100%,2.5rem_100%,0.75rem_100%,0.75rem_100%]";
+
 const SORT_LINK =
   "hit-area text-trail inline-flex min-h-(--hit-min) items-center hover:underline focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none";
 const STATUS = { invited: "Invited", active: "Active", deactivated: "Deactivated" } as const;
@@ -57,7 +62,7 @@ export default withAuthzPage(
                 role="region"
                 aria-label="Members table"
                 tabIndex={0}
-                className="relative w-full max-w-5xl min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className={`${SCROLL_CUE} relative w-full max-w-5xl min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
               >
                 <table className="w-full min-w-max border-collapse text-left">
                   <thead>
