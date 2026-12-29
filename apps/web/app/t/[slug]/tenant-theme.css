@@ -5,3 +5,8 @@
   --primary: var(--tenant-accent);
   --primary-hover: color-mix(in srgb, var(--tenant-accent) 88%, black);
 }
+/* T-161: the accent only has to reach 4.5:1 on white, but nav text sits on the page background (sage), where the same
+   colour can fall to about 3.9:1. Darken accent text there; fills and borders keep the exact accent. */
+:root:not(.dark) .tenant-theme[data-accent] [aria-current="page"] {
+  color: color-mix(in srgb, var(--tenant-accent) 80%, black);
+}

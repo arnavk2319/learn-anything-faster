@@ -23,7 +23,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ slug: s
       <TenantBar tenantId={tenant.tenantId} />
       <main className="flex flex-1 flex-col gap-6 px-4 pt-8 pb-12 md:px-16 md:pt-14">
         <header className="max-w-xl">
-          <h1 className="text-[28px] leading-[1.15] font-bold md:text-[34px]">Confirm sign in</h1>
+          <h1 className="text-[length:var(--text-h1)] leading-[1.15] font-bold">Confirm sign in</h1>
         </header>
         <section aria-label="Confirm sign in" className="max-w-md">
           <ConfirmSignIn slug={slug} />
