@@ -164,13 +164,13 @@ export async function issueLoginToken(who: Who): Promise<string> {
 }
 
 /** A live session row; returns the cookie (dev cookie name, as in isDevCookieMode) to put in the browser. */
-export async function issueSession(who: Who, cookieSlug?: string) {
+export async function issueSession(who: Who, cookieSlug?: string, expired = false) {
   const { token, hash } = generateToken();
   const m = await memberRow(who);
   await db().query(
-    `INSERT INTO sessions (token_hash, tenant_id, membership_id, user_id, expires_at, idle_expires_at)
-     VALUES ($1,$2,$3,$4, now() + interval '1 day', now() + interval '1 day')`,
-    [hash, ID[PEOPLE[who].tenant], m.membership, m.user],
+    `INSERT INTO sessions (token_hash, tenant_id, membership_id, user_id, created_at, expires_at, idle_expires_at)
+     VALUES ($1,$2,$3,$4, now() - interval '2 days', now() + $5::interval, now() + $5::interval)`,
+    [hash, ID[PEOPLE[who].tenant], m.membership, m.user, expired ? "-1 hour" : "1 day"],
   );
   return {
     name: `laf-${cookieSlug ?? slugOf(who)}`,

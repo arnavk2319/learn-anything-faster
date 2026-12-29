@@ -10,14 +10,17 @@ export const NOT_FOUND_TITLE = "We can't find that page";
 export function NotFoundPanel({
   message,
   links = [],
+  eyebrow,
   children,
 }: {
   message: string;
   links?: { href: string; label: string }[];
+  eyebrow?: ReactNode;
   children?: ReactNode;
 }): ReactNode {
   return (
     <main className="flex flex-1 flex-col gap-4 px-4 pt-8 pb-12 md:px-16 md:pt-14">
+      {eyebrow}
       <h1 className="text-[length:var(--text-h1)] leading-[1.15] font-bold">{NOT_FOUND_TITLE}</h1>
       <p className="max-w-md text-muted-foreground">{message}</p>
       <div className="flex flex-wrap gap-3">

@@ -35,6 +35,11 @@ describe("authz guard fixtures prove the check can fail", () => {
   it("an unwrapped server action trips A3", () => {
     expect(rules("apps/web/app/actions/x.ts", "unwrapped-action.ts.txt").has("A3")).toBe(true);
   });
+  it("a wrapped server action (even with the call on the next line) passes A3", () => {
+    const src =
+      '"use server";\nexport const a =\n  withAuthzAction("branding.read", r, async () => 1);\n';
+    expect(scanSource("apps/web/app/actions/x.ts", src)).toEqual([]);
+  });
   it("a raw withTenant import in app code trips A6", () => {
     expect(rules("apps/web/app/t/[slug]/x/route.ts", "raw-with-tenant.ts.txt").has("A6")).toBe(
       true,

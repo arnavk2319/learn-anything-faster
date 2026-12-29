@@ -36,7 +36,7 @@ export function scanSource(file: string, text: string): Violation[] {
   // A3: every export of a "use server" file must be wrapped by withAuthzAction.
   if (/^\s*(?:\/\/[^\n]*\n\s*)*["']use server["']/.test(text)) {
     for (const x of text.matchAll(/export\s+(?:async\s+)?function\b/g)) add("A3", x.index);
-    for (const x of text.matchAll(/export\s+const\s+\w+\s*=\s*(?!withAuthzAction\()/g))
+    for (const x of text.matchAll(/export\s+const\s+\w+\s*=(?!\s*withAuthzAction\()/g))
       add("A3", x.index);
     for (const x of text.matchAll(/export\s+default\s+(?!withAuthzAction\()/g)) add("A3", x.index);
     for (const x of text.matchAll(/export\s*\{/g)) add("A3", x.index);

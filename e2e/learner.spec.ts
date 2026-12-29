@@ -363,8 +363,9 @@ test("admin settings swatch is striped with no accent and members table scroll r
 
 const BANNED = /permission|assignment|assigned|deactivated/i;
 
-async function snapshot(page: Page, path: string) {
+async function snapshot(page: Page, path: string, settle = false) {
   const res = await page.goto(path);
+  if (settle) await page.waitForLoadState("networkidle"); // a guarded page may redirect after streaming
   const headers = { ...(res?.headers() ?? {}) };
   for (const h of [
     "date",
@@ -447,5 +448,106 @@ test("an unknown company slug renders the root page, no company name, same as an
   expect(unknownCo.text).not.toContain("no-such-co");
   for (const name of Object.values(ORG)) expect(unknownCo.text).not.toContain(name);
   expect(unknownCo.text).toBe(plain.text);
+  expect(unknownCo.robots.join(",")).toContain("noindex");
+});
+
+// T-164 -----------------------------------------------------------------------------------------------------------
+// The company name on the company not-found page is shown only to a verified member of that company. It is added by a
+// server action after hydration, so the server HTML never carries it.
+
+const DENIED = `${A}/paths/dev/dev2`;
+const MISSING = `${A}/paths/zzz/yyy`;
+
+// html differs per request (build ids), so it is only checked for leaks, not compared.
+const compare = <T extends { html: string }>(r: T): Omit<T, "html"> => {
+  const { html, ...rest } = { ...r };
+  void html;
+  return rest;
+};
+
+// Headers/status/robots from the document response, body text after the async name lookup has settled.
+async function settled(page: Page, path: string, name?: string) {
+  const shot = await snapshot(page, path);
+  await expect(page.getByRole("heading", { name: NOT_FOUND })).toBeVisible();
+  if (name) await expect(page.getByText(name, { exact: true })).toBeVisible();
+  else await page.waitForTimeout(800); // give the lookup time to (wrongly) show a name
+  return {
+    ...shot,
+    text: await page.locator("body").innerText(),
+    html: await page.content(),
+  };
+}
+
+test("a signed-in member sees the company name on denied and nonexistent pages, otherwise identical", async ({
+  page,
+}) => {
+  await signedIn(page, "ada");
+  const denied = await settled(page, DENIED, ORG.alpha);
+  const missing = await settled(page, MISSING, ORG.alpha);
+  expect(compare(denied)).toEqual(compare(missing));
+  expect(denied.robots.join(",")).toContain("noindex");
+  expect(denied.text).toContain(ORG.alpha);
+  expect(denied.text).not.toContain(ORG.bravo);
+  expect(denied.text).not.toMatch(BANNED);
+  expect(denied.text).not.toContain("dev2");
+  await axeBoth(page, "company not-found (member)");
+  expect(await page.locator("html").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(false);
+});
+
+// Signed-out, deactivated and other-company viewers without a cookie for A are redirected to the company's sign-in
+// (which shows the name by design) for guarded pages, so only a replayed cookie reaches the company not-found page.
+// Whenever the not-found page is shown, it carries no name. The unrouted path renders the public not-found page.
+const UNROUTED = `${A}/no-such-page`;
+for (const [label, setup] of [
+  ["a signed-out visitor", async () => undefined],
+  ["a tenant B member", (p: Page) => signedIn(p, "bob", SLUG.bravo)],
+  [
+    "a tenant B session replayed under A's cookie name",
+    (p: Page) => signedIn(p, "bob", SLUG.alpha),
+  ],
+  ["a deactivated member of A", (p: Page) => signedIn(p, "pia")],
+  [
+    "a member with an expired session",
+    async (p: Page) => p.context().addCookies([await issueSession("ada", undefined, true)]),
+  ],
+] as const) {
+  test(`${label} sees no company name on A's not-found pages, denied equals nonexistent`, async ({
+    page,
+  }) => {
+    await setup(page);
+    const seen = [];
+    for (const path of [DENIED, MISSING, UNROUTED]) {
+      const shot = await snapshot(page, path, true);
+      await page.waitForTimeout(1000);
+      const text = await page.locator("body").innerText();
+      const html = await page.content();
+      const isNotFound = text.includes(NOT_FOUND);
+      if (isNotFound) {
+        expect(html, path).not.toContain(ORG.alpha);
+        expect(text, path).not.toContain(ORG.bravo);
+        expect(shot.robots.join(","), path).toContain("noindex");
+        expect(text, path).not.toMatch(BANNED);
+      }
+      seen.push({ path, isNotFound, shot: { ...shot, text } });
+    }
+    // An unrouted URL under A is the public not-found page for every viewer.
+    expect(seen[2]?.isNotFound).toBe(true);
+    // Denied and nonexistent are identical for this viewer, whatever page that viewer ends up on.
+    expect(seen[0]?.isNotFound).toBe(seen[1]?.isNotFound);
+    expect(seen[0]?.shot).toEqual(seen[1]?.shot);
+    await axeBoth(page, `company not-found (${label})`);
+    expect(await page.locator("html").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+      false,
+    );
+  });
+}
+
+test("an unknown company slug shows no company name, even for a member of A", async ({ page }) => {
+  await signedIn(page, "ada");
+  const plain = await snapshot(page, "/no-such-page");
+  const unknownCo = await snapshot(page, "/t/no-such-co/paths/dev/ml-dev");
+  await page.waitForTimeout(500);
+  expect(unknownCo.text).toBe(plain.text);
+  expect(await page.locator("body").innerText()).not.toContain(ORG.alpha);
   expect(unknownCo.robots.join(",")).toContain("noindex");
 });
