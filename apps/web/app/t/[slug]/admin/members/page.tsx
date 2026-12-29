@@ -44,7 +44,7 @@ export default withAuthzPage(
             <h1 className="text-[length:var(--text-h1)] leading-[1.15] font-bold">Members</h1>
           </header>
           <AdminNav slug={params.slug} current="members" />
-          <section aria-labelledby="members-h" className="flex flex-col gap-3">
+          <section aria-labelledby="members-h" className="flex min-w-0 flex-col gap-3">
             <h2 id="members-h" className="text-[length:var(--text-h2)] font-semibold">
               People in your company
             </h2>
@@ -53,87 +53,94 @@ export default withAuthzPage(
                 No members yet. Send your first invitation below.
               </p>
             ) : (
-              <table className="w-full max-w-5xl border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-border text-[length:var(--text-small)] text-muted-foreground">
-                    <th
-                      scope="col"
-                      className="py-2 pr-4 font-medium"
-                      aria-sort={
-                        q.sort === "name"
-                          ? q.dir === "asc"
-                            ? "ascending"
-                            : "descending"
-                          : undefined
-                      }
-                    >
-                      <Link
-                        href={href({ sort: "name", dir: flip("name"), page: 1 })}
-                        className={SORT_LINK}
+              <div
+                role="region"
+                aria-label="Members table"
+                tabIndex={0}
+                className="relative w-full max-w-5xl min-w-0 overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                <table className="w-full min-w-max border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-border text-[length:var(--text-small)] text-muted-foreground">
+                      <th
+                        scope="col"
+                        className="py-2 pr-4 font-medium"
+                        aria-sort={
+                          q.sort === "name"
+                            ? q.dir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : undefined
+                        }
                       >
-                        Email{arrow("name")}
-                      </Link>
-                    </th>
-                    <th scope="col" className="py-2 pr-4 font-medium">
-                      Role
-                    </th>
-                    <th scope="col" className="py-2 pr-4 font-medium">
-                      Status
-                    </th>
-                    {data.paths.map((p) => (
-                      <th key={p.label} scope="col" className="py-2 pr-4 font-medium">
-                        {p.label}
+                        <Link
+                          href={href({ sort: "name", dir: flip("name"), page: 1 })}
+                          className={SORT_LINK}
+                        >
+                          Email{arrow("name")}
+                        </Link>
                       </th>
-                    ))}
-                    <th
-                      scope="col"
-                      className="py-2 pr-4 font-medium"
-                      aria-sort={
-                        q.sort === "last_active"
-                          ? q.dir === "asc"
-                            ? "ascending"
-                            : "descending"
-                          : undefined
-                      }
-                    >
-                      <Link
-                        href={href({ sort: "last_active", dir: flip("last_active"), page: 1 })}
-                        className={SORT_LINK}
-                      >
-                        Last active{arrow("last_active")}
-                      </Link>
-                    </th>
-                    <th scope="col" className="py-2 font-medium">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {members.map((m) => (
-                    <tr key={m.id} className="border-b border-border">
-                      <td className="py-2 pr-4">{m.email}</td>
-                      <td className="py-2 pr-4">{ROLE[m.role]}</td>
-                      <td className="py-2 pr-4">{STATUS[m.status]}</td>
-                      {data.paths.map((p, i) => (
-                        <td key={p.label} className="py-2 pr-4">
-                          {p.total === 0 ? "-" : `${m.done[i]} of ${p.total}`}
-                        </td>
+                      <th scope="col" className="py-2 pr-4 font-medium">
+                        Role
+                      </th>
+                      <th scope="col" className="py-2 pr-4 font-medium">
+                        Status
+                      </th>
+                      {data.paths.map((p) => (
+                        <th key={p.label} scope="col" className="py-2 pr-4 font-medium">
+                          {p.label}
+                        </th>
                       ))}
-                      <td className="py-2 pr-4">{fmt(m.lastActive)}</td>
-                      <td className="py-2">
-                        {m.id === session.membershipId ? null : (
-                          <MemberActions
-                            slug={params.slug}
-                            id={m.id}
-                            email={m.email}
-                            status={m.status}
-                          />
-                        )}
-                      </td>
+                      <th
+                        scope="col"
+                        className="py-2 pr-4 font-medium"
+                        aria-sort={
+                          q.sort === "last_active"
+                            ? q.dir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : undefined
+                        }
+                      >
+                        <Link
+                          href={href({ sort: "last_active", dir: flip("last_active"), page: 1 })}
+                          className={SORT_LINK}
+                        >
+                          Last active{arrow("last_active")}
+                        </Link>
+                      </th>
+                      <th scope="col" className="py-2 font-medium">
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {members.map((m) => (
+                      <tr key={m.id} className="border-b border-border">
+                        <td className="py-2 pr-4">{m.email}</td>
+                        <td className="py-2 pr-4">{ROLE[m.role]}</td>
+                        <td className="py-2 pr-4">{STATUS[m.status]}</td>
+                        {data.paths.map((p, i) => (
+                          <td key={p.label} className="py-2 pr-4">
+                            {p.total === 0 ? "-" : `${m.done[i]} of ${p.total}`}
+                          </td>
+                        ))}
+                        <td className="py-2 pr-4">{fmt(m.lastActive)}</td>
+                        <td className="py-2">
+                          {m.id === session.membershipId ? null : (
+                            <MemberActions
+                              slug={params.slug}
+                              id={m.id}
+                              email={m.email}
+                              status={m.status}
+                            />
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
             {data.total === 0 ? null : data.total > EXPORT_ROW_CAP ? (
               <p

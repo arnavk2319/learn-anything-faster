@@ -18,7 +18,7 @@ export default async function LoginPage({ params }: { params: Promise<{ slug: st
       <TenantBar tenantId={tenant.tenantId} />
       <main className="flex flex-1 flex-col gap-6 px-4 pt-8 pb-12 md:px-16 md:pt-14">
         <header className="max-w-xl">
-          <h1 className="text-[28px] leading-[1.15] font-bold md:text-[34px]">Sign in</h1>
+          <h1 className="text-[length:var(--text-h1)] leading-[1.15] font-bold">Sign in</h1>
           <p className="mt-3 text-muted-foreground">
             Enter your work email. We email you a link that works once.
           </p>
