@@ -4,3 +4,9 @@ if grep -Eiq '^[[:space:]]*co-authored-by:.*(claude|anthropic|copilot|gpt|openai
   echo "commit-msg: remove the AI Co-Authored-By / 'Generated with' line. Project rule: no AI attribution." >&2
   exit 1
 fi
+
+# The author and committer must be a person too, not an AI agent identity.
+if { git var GIT_AUTHOR_IDENT; git var GIT_COMMITTER_IDENT; } | grep -Eiq '^(claude|copilot|chatgpt|gemini|cursor)\b|@anthropic\.com>|@openai\.com>'; then
+  echo "commit-msg: the commit author or committer is an AI identity. Set git user.name and user.email to yourself." >&2
+  exit 1
+fi
