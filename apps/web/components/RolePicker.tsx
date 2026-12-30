@@ -10,7 +10,7 @@ import { RouteLine } from "./route/RouteLine";
 import { TransitionRequestForm } from "./forms/TransitionRequestForm";
 
 const selectClass =
-  "cursor-pointer rounded-md border-b-2 border-transparent bg-highlight px-3 font-display text-highlight-foreground hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "max-w-full min-w-0 cursor-pointer rounded-md border-b-2 border-transparent bg-highlight px-3 font-display text-highlight-foreground hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function RolePicker(props: LandingData) {
   const [client] = useState(() => new QueryClient());
