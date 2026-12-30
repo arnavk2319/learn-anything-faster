@@ -3,6 +3,8 @@ import { securityHeaders } from "./lib/security-headers";
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // Do not advertise the framework on responses (hardening; found by the nightly safety check).
+  poweredByHeader: false,
   transpilePackages: ["@laf/graph"],
   async headers() {
     const env = {
