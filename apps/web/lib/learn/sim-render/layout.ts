@@ -40,6 +40,12 @@ export const NARROW_MAX = 480;
 /** Label size floor in viewBox units for the narrow layout; the widest narrow layout is 273 wide, so a 226px pane scales by 0.83 and renders >= 11px. */
 export const NARROW_LABEL = 14;
 
+/** Narrow label size in viewBox units: at least the floor, raised so it still renders >= 11px in a pane narrower than planned. */
+export function narrowLabelSize(paneWidth: number | null | undefined, viewWidth: number): number {
+  if (paneWidth == null || paneWidth <= 0) return NARROW_LABEL;
+  return Math.max(NARROW_LABEL, Math.ceil((11 * viewWidth * 10) / paneWidth) / 10);
+}
+
 /** Layout mode for a measured pane width. No measurement (first render, server) is always wide. */
 export function pickMode(width: number | null | undefined): LayoutMode {
   return width != null && width > 0 && width <= NARROW_MAX ? "narrow" : "wide";

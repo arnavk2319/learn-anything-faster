@@ -609,3 +609,10 @@ for (const width of [1280, 375]) {
     await page.screenshot({ path: `${dir}/member-${width}.png` });
   });
 }
+
+// The invite page reads the token from the fragment once; React strict mode (next dev) runs the effect twice.
+test("invite link offers Join and drops the token from the address bar", async ({ page }) => {
+  await page.goto(`${A}/invite#t=${"x".repeat(43)}`);
+  await expect(page.getByRole("button", { name: "Join" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`${A}/invite$`));
+});

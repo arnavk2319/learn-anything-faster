@@ -2,21 +2,20 @@
 // Confirm page for the emailed invitation (T-134). The token is read from the URL fragment (never sent to a server) and
 // redeemed by POST only when the person clicks Continue, so mail scanners that GET the link cannot burn it.
 // States: loading, missing link, ready, signing in, invalid or expired, error.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { takeFragmentToken } from "@/lib/auth/confirm-token";
 
 type Status = "loading" | "missing" | "ready" | "signing" | "invalid" | "error";
-const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 export function AcceptInvite({ slug }: { slug: string }) {
   const [status, setStatus] = useState<Status>("loading");
   const [token, setToken] = useState("");
+  const read = useRef<string | null>(null); // survives the strict-mode double effect
 
   useEffect(() => {
-    const t = new URLSearchParams(window.location.hash.slice(1)).get("t") ?? "";
-    // Drop the fragment from the address bar and history entry once read.
-    window.history.replaceState(null, "", window.location.pathname);
-    if (TOKEN.test(t)) {
+    const t = takeFragmentToken(read, window);
+    if (t) {
       setToken(t);
       setStatus("ready");
     } else setStatus("missing");
