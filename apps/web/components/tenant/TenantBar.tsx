@@ -8,13 +8,16 @@ export async function TenantBar({ tenantId }: { tenantId: string }) {
   const branding = await getBranding(tenantId).catch(() => null);
   if (!branding) return null;
   return (
-    <div className="flex items-center gap-3 border-b border-border px-4 py-2 md:px-16">
+    <section
+      aria-label="Company"
+      className="flex items-center gap-3 border-b border-border px-4 py-2 md:px-16"
+    >
       <TenantLogo logoUrl={branding.logoUrl} orgName={branding.name} />
       {branding.logoUrl ? (
         <span className="text-[length:var(--text-small)] text-muted-foreground">
           {branding.name}
         </span>
       ) : null}
-    </div>
+    </section>
   );
 }
