@@ -8,7 +8,7 @@ import type { Sim } from "@/lib/learn/schemas";
 import { transcript, type Frame, type FrameToken } from "@/lib/learn/sim/engine";
 import {
   CARD_H,
-  NARROW_LABEL,
+  narrowLabelSize,
   pickMode,
   PILL_H,
   pointAlong,
@@ -330,11 +330,15 @@ export function SimView(p: SimViewProps) {
   // The first render (server, poster, hydration) is always wide; the measured pane width picks the mode in an
   // effect, so there is no hydration mismatch. The svg is width:100% so the pane width never depends on the mode.
   const [mode, setMode] = useState<"wide" | "narrow">("wide");
+  const [paneWidth, setPaneWidth] = useState(0);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = canvasRef.current;
     if (!el || !p.narrowLayout) return;
-    const measure = () => setMode(pickMode(el.clientWidth));
+    const measure = () => {
+      setMode(pickMode(el.clientWidth));
+      setPaneWidth(el.clientWidth);
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
@@ -452,7 +456,11 @@ export function SimView(p: SimViewProps) {
               className={`block w-full ${narrow ? "[&_text]:[font-size:var(--sim-narrow-label)]" : ""}`}
               style={{
                 aspectRatio: `${w} / ${h}`,
-                ...(narrow ? ({ "--sim-narrow-label": `${NARROW_LABEL}px` } as CSSProperties) : {}),
+                ...(narrow
+                  ? ({
+                      "--sim-narrow-label": `${narrowLabelSize(paneWidth, w)}px`,
+                    } as CSSProperties)
+                  : {}),
               }}
             >
               <title>{p.title}</title>

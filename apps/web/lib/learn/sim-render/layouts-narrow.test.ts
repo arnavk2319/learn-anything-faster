@@ -9,7 +9,13 @@ import {
   serialize,
   templateSims,
 } from "./generate-layouts";
-import { fallbackNarrowLayout, getNarrowLayout, NARROW_MAX, pickMode } from "./layout";
+import {
+  fallbackNarrowLayout,
+  getNarrowLayout,
+  NARROW_MAX,
+  narrowLabelSize,
+  pickMode,
+} from "./layout";
 
 const narrow = JSON.parse(readFileSync(OUT_NARROW, "utf8")) as Awaited<
   ReturnType<typeof buildNarrowLayouts>
@@ -88,5 +94,16 @@ describe("mode picker", () => {
     expect(pickMode(null)).toBe("wide");
     expect(pickMode(undefined)).toBe("wide");
     expect(pickMode(0)).toBe("wide");
+  });
+});
+
+describe("narrowLabelSize", () => {
+  it("keeps the floor when the pane is wide enough or not yet measured", () => {
+    expect(narrowLabelSize(undefined, 256)).toBe(14);
+    expect(narrowLabelSize(320, 256)).toBe(14);
+  });
+  it("renders at 11px or more in a narrower pane", () => {
+    const size = narrowLabelSize(179, 256);
+    expect(size * (179 / 256)).toBeGreaterThanOrEqual(11);
   });
 });
