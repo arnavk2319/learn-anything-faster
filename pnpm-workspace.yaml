@@ -13,6 +13,10 @@ overrides:
   # T-145: patched versions for audit findings (vite dev-server RCE, cross-spawn ReDoS); both are transitive
   "vite@>=8.3.0 <8.3.7": "8.3.8"
   "cross-spawn@<7.1.1": "7.1.2"
+  # Nightly safety check: patched versions for five moderate advisories in build and lint tooling (transitive)
+  "minimatch@>=7.0.0 <11.0.25": "11.0.25"
+  "glob@>=9.0.0 <14.0.6": "14.0.6"
+  "semver@>=7.0.0 <7.8.6": "7.8.6"
 blockExoticSubdeps: true
 trustPolicy: no-downgrade
 # TEMPORARY (2026-11-18): ignore picomatch high advisory GHSA-fc5q-39xc-vjpf. Patched 4.0.8 is not yet
